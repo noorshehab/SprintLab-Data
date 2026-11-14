@@ -46,10 +46,8 @@ def _rt() -> dict:
 def _student_state(rt) -> dict:
     data = rt['data']
     s = data.get_student(DEMO_STUDENT)
-    stored = s.get_treatment_plan().get('treatment_plan')
-    constraints = []
-    if stored:
-        constraints = rt['selection']._unwrap_treatment_plan(stored[1])
+    constraints = rt['selection']._unwrap_treatments(
+        data.get_treatments(DEMO_STUDENT), data.get_diagnoses(DEMO_STUDENT))
 
     windows = sorted(s.get_deltas().keys())
     delta_windows = [{'timestamp': ts,
@@ -165,7 +163,7 @@ def submit_answer(body: AnswerIn):
     checkpoint = None
     rt['answer_count'] += 1
     if rt['answer_count'] % CHECKPOINT_EVERY == 0:
-        bd_result = rt['bd_engine'].diagnose_student(DEMO_STUDENT)
+        bd_result = rt['bd_engine'].diagnose_student(DEMO_STUDENT, force=True)
         rt['treatment'].update_treatment_plan(DEMO_STUDENT)
         log.info('demo checkpoint at %d answers', rt['answer_count'])
 

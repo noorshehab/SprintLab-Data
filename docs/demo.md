@@ -13,13 +13,13 @@ behavioral-diagnosis windows get written every few answers.
 
 - **Question card** — MCQs from the candidate CSV, options shuffled; clicking
   grades against `Correct_Answer_Content`, feeds the answer through
-  `Diagnosis_service.add_student_response`, and flashes the exact prior
+  `LearningAnalytics.add_student_response`, and flashes the exact prior
   movements per skill.
 - **Skill priors** — live bars (BKT updates).
 - **Behavioral deltas** — the two seeded history windows from the profile,
   plus a *real* new BD window appended every 5 answers (checkpoint cadence),
-  followed by a treatment-plan update.
-- **Active serving constraints** — current treatment-plan conditions.
+  followed by a treatment-row update.
+- **Active serving constraints** — current flat treatment-row conditions.
 
 ## Scaffolding
 
@@ -36,7 +36,7 @@ behavioral-diagnosis windows get written every few answers.
   `KC-CHEM-01 → SC-BOND-01`. Diagnoses and delta windows are verbatim.
 - Calibration window is lowered to **3** so priors visibly move within a
   short session. Note the gate exists in two places — engine *and*
-  `Diagnosis_service.calibration_window`; both are set by `demo/runtime.py`.
+  `LearningAnalytics.calibration_window`; both are set by `demo/runtime.py`.
 - Serving uses `Match_Service.set_match`; when treatment constraints leave
   fewer than 2 fresh candidates, it falls back to bandit ranking over the
   whole unanswered pool (the UI badge shows which path served each question).

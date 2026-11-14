@@ -16,15 +16,17 @@ from services.Data_service import Data_Service
 from services.Entities import Question
 from services.Treatment_service import Treatment_Service
 from services.question_schema import FIELD_ALIASES, resolve_attribute, is_known_attribute
+from services.treatment_schema import NON_QUERY_TREATMENT_ATTRIBUTES
 
 
 def _all_conditions(treatment_map):
     """Flatten initial_treatment_map into (diagnosis, condition) pairs."""
     out = []
-    for diagnosis, params in treatment_map.items():
-        for attr in params:
-            if attr != 'Operator':
-                out.append((diagnosis, attr))
+    for diagnosis, rows in treatment_map.items():
+        for attr, _operator, _value in rows:
+            if attr in NON_QUERY_TREATMENT_ATTRIBUTES:
+                continue
+            out.append((diagnosis, attr))
     return out
 
 
@@ -40,6 +42,7 @@ def test_every_treatment_attribute_exists_on_question_entity():
     svc = Treatment_Service()
     q = Question(q_id='probe')
     known = {v.lower() for v in vars(q) | vars(q.attrs)}
+    known |= {name.lower() for name in dir(q.attrs) if not name.startswith('_')}
     for diagnosis, attr in _all_conditions(svc.initial_treatment_map):
         canonical = resolve_attribute(attr)
         assert canonical and canonical.lower() in known, (
@@ -90,13 +93,16 @@ def corpus_ds():
 def test_every_treatment_condition_matches_at_least_one_question(diagnosis, params, corpus_ds):
     ds = corpus_ds
     conditions = []
-    operator = params.get('Operator', '<=')
     topic = 'general' if not diagnosis.startswith('Gap_') else None
-    for attr, threshold in params.items():
-        if attr == 'Operator':
+    for attr, operator, threshold in params:
+        if attr in NON_QUERY_TREATMENT_ATTRIBUTES:
+            #ordering-only treatments (interleave, interleave_difficult) are
+            #not question-field query constraints
             continue
         conditions.append({'Topic': topic, 'Attribute': attr,
                            'Operator': operator, 'Threshold': threshold})
+    if not conditions:
+        pytest.skip('ordering-only treatment; nothing to query')
 
     result = ds.query(conditions)
     assert result, (

@@ -1,12 +1,17 @@
 import re
-import spacy
-from spacy.matcher import PhraseMatcher
+try:
+    import spacy
+    from spacy.matcher import PhraseMatcher
+    nlp = spacy.load("en_core_web_sm")
+except (ImportError, OSError):
+    spacy = None
+    PhraseMatcher = None
+    nlp = None
 try:
     import curriculum_vocab
 except ImportError:
     from . import curriculum_vocab
 from typing import Dict
-nlp = spacy.load("en_core_web_sm")
 
 
 
@@ -74,8 +79,13 @@ def get_tree_depth(token):
     return 1 + max(get_tree_depth(child) for child in token.children)
 
 def evaluate_sentence_complexity(sent_text, threshold=60.0):
+    if nlp is None:
+        return False
     doc = nlp(sent_text)
-    sent = next(doc.sents)
+    try:
+        sent = next(doc.sents)
+    except StopIteration:
+        return False
     
     # 1. Identify Root & Depth
     root = [tok for tok in sent if tok.head == tok][0]
@@ -117,9 +127,11 @@ class CurriculumDifficultyScorer:
             taxonomy.keys(), key=lambda t: len(t.split()), reverse=True
         )
 
-    def score_text(self, raw_text: str) -> Dict[str, object]:
-        """Calculates difficulty score, term counts, and matched entities."""
+    def score_text(self, raw_text: str) -> float:
+        """Return the normalized curriculum-vocabulary difficulty score."""
         # Step A: Preprocess document to sequence of lemmas
+        if nlp is None:
+            return 0.0
         doc = nlp(raw_text.lower())
         token_lemmas = [
             token.lemma_
@@ -129,16 +141,10 @@ class CurriculumDifficultyScorer:
         total_tokens = len(token_lemmas)
 
         if total_tokens == 0:
-            return {
-                "score": 0.0,
-                "matches": [],
-                "term_count": 0,
-                "density": 0.0,
-            }
+            return 0.0
 
         # Step B: Greedy span-marking to prevent nested/sub-token double counting
         occupied_indices = set()
-        matched_records = []
         total_weighted_score = 0.0
 
         for term in self.sorted_terms:
@@ -154,24 +160,10 @@ class CurriculumDifficultyScorer:
 
                 # Check if tokens match
                 if token_lemmas[i : i + term_len] == term_tokens:
-                    weight = self.taxonomy[term]
-                    total_weighted_score += weight
-                    matched_records.append(
-                        {
-                            "term": term,
-                            "token_span": (i, i + term_len),
-                            "weight": weight,
-                        }
-                    )
+                    total_weighted_score += self.taxonomy[term]
                     occupied_indices.update(span_indices)
 
-        # Step C: Metrics calculation
-        raw_term_count = len(matched_records)
-        # Vocabulary density: proportion of document made up of curriculum terms
-        matched_tokens_count = len(occupied_indices)
-        density = matched_tokens_count / total_tokens
-
-        # Final Normalized Difficulty Score (density scaled by average weight)
+        # Step C: Final normalized difficulty score (density scaled by weight)
         # Score increases both when domain vocabulary is dense and when terms are advanced
         normalized_difficulty = (
             (total_weighted_score / total_tokens) * 100
@@ -182,11 +174,111 @@ class CurriculumDifficultyScorer:
         return normalized_difficulty
 
 def _flatten_vocab(vocab_dict):
+    """Flatten arbitrarily nested {topic: {term: weight}} vocabularies."""
     flat = {}
-    for topic_data in vocab_dict.values():
-        if isinstance(topic_data, dict):
-            flat.update(topic_data)
+    if not isinstance(vocab_dict, dict):
+        return flat
+    for term, value in vocab_dict.items():
+        if isinstance(value, dict):
+            flat.update(_flatten_vocab(value))
+        else:
+            flat[str(term)] = value
     return flat
+
+
+def _subject_from_text(value):
+    if value is None:
+        return None
+    text = str(value).strip().lower()
+    if text in ('', 'none', 'nan', '<na>'):
+        return None
+    if 'chem' in text:
+        return 'chemistry'
+    if 'phys' in text:
+        return 'physics'
+    if 'bio' in text:
+        return 'biology'
+    return None
+
+
+def infer_subject(subject=None, *identifiers):
+    """Infer the science subject from an explicit value or curriculum IDs."""
+    explicit = _subject_from_text(subject)
+    if explicit:
+        return explicit
+    inferred = _subject_from_text(' '.join(str(i) for i in identifiers if i))
+    return inferred or 'science'
+
+
+def _grade_number(grade_band):
+    match = re.search(r'\d+', str(grade_band or ''))
+    return int(match.group()) if match else None
+
+
+_TAXONOMY_CACHE = {}
+_SCORER_CACHE = {}
+
+
+def _taxonomy_for(subject, grade_band):
+    """Select the vocabulary taxonomy that matches subject and grade band."""
+    subject = infer_subject(subject)
+    grade = _grade_number(grade_band)
+    key = (subject, grade)
+    if key in _TAXONOMY_CACHE:
+        return _TAXONOMY_CACHE[key]
+
+    taxonomy = {}
+    # vocabulary accumulates across grade bands: 7-9 is foundational, then
+    # grade 11 and grade 12 add their subject-specific terms
+    include_middle = True
+    include_11 = grade is None or grade >= 11
+    include_12 = grade is None or grade >= 12
+
+    if subject == 'chemistry':
+        if include_middle:
+            taxonomy.update(_flatten_vocab(curriculum_vocab.BR_789_SCIENCE_VOCAB.get('chemistry', {})))
+        if include_11:
+            taxonomy.update(_flatten_vocab(curriculum_vocab.BR_11_CHEMISTRY_VOCABULARY))
+        if include_12:
+            taxonomy.update(_flatten_vocab(curriculum_vocab.BR_12_CHEMISTRY_VOCABULARY))
+    elif subject == 'physics':
+        if include_middle:
+            taxonomy.update(_flatten_vocab(curriculum_vocab.BR_789_SCIENCE_VOCAB.get('physics', {})))
+        if include_11:
+            taxonomy.update(_flatten_vocab(curriculum_vocab.BR_11_PHYSICS_VOCABULARY))
+        if include_12:
+            taxonomy.update(_flatten_vocab(curriculum_vocab.BR_12_PHYSICS_VOCABULARY))
+    elif subject == 'biology':
+        if include_middle:
+            taxonomy.update(_flatten_vocab(curriculum_vocab.BR_789_SCIENCE_VOCAB.get('biology', {})))
+        if include_11:
+            taxonomy.update(_flatten_vocab(curriculum_vocab.BR_11_BIOLOGY_VOCABULARY))
+        if include_12:
+            taxonomy.update(_flatten_vocab(curriculum_vocab.BR_12_BIOLOGY_VOCABULARY))
+    else:
+        if include_middle:
+            taxonomy.update(_flatten_vocab(curriculum_vocab.BR_789_SCIENCE_VOCAB))
+        if include_11:
+            taxonomy.update(_flatten_vocab(curriculum_vocab.BR_11_CHEMISTRY_VOCABULARY))
+            taxonomy.update(_flatten_vocab(curriculum_vocab.BR_11_PHYSICS_VOCABULARY))
+            taxonomy.update(_flatten_vocab(curriculum_vocab.BR_11_BIOLOGY_VOCABULARY))
+        if include_12:
+            taxonomy.update(_flatten_vocab(curriculum_vocab.BR_12_CHEMISTRY_VOCABULARY))
+            taxonomy.update(_flatten_vocab(curriculum_vocab.BR_12_PHYSICS_VOCABULARY))
+            taxonomy.update(_flatten_vocab(curriculum_vocab.BR_12_BIOLOGY_VOCABULARY))
+
+    _TAXONOMY_CACHE[key] = taxonomy
+    return taxonomy
+
+
+def _scorer_for(subject, grade_band):
+    subject = infer_subject(subject)
+    grade = _grade_number(grade_band)
+    key = (subject, grade)
+    if key not in _SCORER_CACHE:
+        taxonomy = _taxonomy_for(subject, grade)
+        _SCORER_CACHE[key] = CurriculumDifficultyScorer(taxonomy) if taxonomy else None
+    return _SCORER_CACHE[key]
 
 
 def language_challenge_flag(text, language, grade_band, subject, curriculum):
@@ -200,22 +292,8 @@ def language_challenge_flag(text, language, grade_band, subject, curriculum):
     
     text_lower = str(text).lower()
     curr_vocab_score = 0.0
-    taxonomy = {}
-    if subject == 'chemistry':
-        taxonomy = _flatten_vocab(curriculum_vocab.BR_789_SCIENCE_VOCAB.get('chemistry', {}))
-        taxonomy.update(_flatten_vocab(curriculum_vocab.BR_11_CHEMISTRY_VOCABULARY))
-        taxonomy.update(_flatten_vocab(curriculum_vocab.BR_12_CHEMISTRY_VOCABULARY))
-    elif subject == 'physics':
-        taxonomy = _flatten_vocab(curriculum_vocab.BR_789_SCIENCE_VOCAB.get('physics', {}))
-        taxonomy.update(_flatten_vocab(curriculum_vocab.BR_11_PHYSICS_VOCABULARY))
-        taxonomy.update(_flatten_vocab(curriculum_vocab.BR_12_PHYSICS_VOCABULARY))
-    elif subject == 'biology':
-        taxonomy = _flatten_vocab(curriculum_vocab.BR_789_SCIENCE_VOCAB.get('biology', {}))
-        taxonomy.update(_flatten_vocab(curriculum_vocab.BR_11_BIOLOGY_VOCABULARY))
-        taxonomy.update(_flatten_vocab(curriculum_vocab.BR_12_BIOLOGY_VOCABULARY))
-    else:
-        taxonomy = _flatten_vocab(curriculum_vocab.BR_789_SCIENCE_VOCAB)
-    
+    scorer = _scorer_for(subject, grade_band)
+
     neg = any(w in text_lower for w in NEGATION_WORDS.get(language, set()))
     exc = any(w in text_lower for w in EXCEPTION_WORDS.get(language, set()))
     indirect = any(w in text_lower for w in INDIRECT_WORDS.get(language, set()))
@@ -231,8 +309,7 @@ def language_challenge_flag(text, language, grade_band, subject, curriculum):
         challenge_type.append('Grammatical_Complexity')
 
     # Curriculum Difficulty Scoring
-    if taxonomy:
-        scorer = CurriculumDifficultyScorer(taxonomy)
+    if scorer is not None:
         curr_vocab_score = scorer.score_text(text_lower)
         if curr_vocab_score > 20:
             challenge_type.append('Uncommon_Vocabulary')

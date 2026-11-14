@@ -8,37 +8,24 @@ Run:
 """
 from __future__ import annotations
 from contextlib import asynccontextmanager
-from datetime import datetime
 from typing import Any, Optional
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException
 
-from server import dto, pipelines, reprocessing
+from server import dto, pipelines
 from server.schemas import (
     AnswerAccepted, BatchResult, ContentGapsOut, CurriculumCreated,
     DiagnosesHistoryOut, DiagnosesOut, DiagnosticsAccepted, DiagnosticsRun,
     DiagnosticsStatus, HintsOut, MatchAnswer, MatchCompleteResult, MatchCreate,
     MatchCreated, PriorsHistoryOut, PriorsOut, QuestionBatch, QuestionQueryIn,
     QuestionsOut, QuestionsQuery, ResponseCountOut, ResponsesOut, SkillIn,
-    StudentCreated, StudentIn, TreatmentPlanIn, TreatmentPlanOut,
+    StudentCreated, StudentIn, TreatmentRow, TreatmentsIn, TreatmentsOut,
     UnitIn, LessonIn, LearningObjectiveIn,
 )
 from services.Data_service import Data_Service
-from services.Diagnosis_service import Diagnosis_service
-from services.Treatment_service import Treatment_Service
-from services.behavioral_diagnosis.behavioral_diagnosis_engine import (
-    behavioral_diagnosis_engine,
-)
-from services.knowledge_tracing.knowledge_tracing_engine import (
-    knowledge_tracing_engine,
-)
+from services.LearningAnalytics import LearningAnalytics
 from services.log_setup import get_logger
 from services.storage.match_store import JobStore, MatchStore
-from services.question_bandit.MAB import ContextualBandit
-from services.question_bandit.Question_Selection_service import (
-    Question_Selection_Service,
-)
-from services.Match_Service import Match_Service
 
 log = get_logger('api')
 
@@ -51,23 +38,11 @@ runtime: dict[str, Any] = {}
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     data_service = Data_Service()
-    #Diagnosis_service.__init__ rewires each component's mediator to itself,
-    #so engines are constructed bare and handed over
-    kt_engine = knowledge_tracing_engine()
-    bd_engine = behavioral_diagnosis_engine()
-    treatment_service = Treatment_Service()
-    diagnosis_service = Diagnosis_service(kt_engine, bd_engine,
-                                          data_service, treatment_service)
-
-    selection_service = Question_Selection_Service(ContextualBandit())
-    match_service = Match_Service(selection_service, data_service)  # wires Q_S.mediator
+    analytics = LearningAnalytics(data_service)
 
     runtime.update({
+        'analytics': analytics,
         'data_service': data_service,
-        'diagnosis_service': diagnosis_service,
-        'treatment_service': treatment_service,
-        'selection_service': selection_service,
-        'match_service': match_service,
         'match_store': _match_store,
         'job_store': _job_store,
     })
@@ -155,13 +130,13 @@ def create_match(body: MatchCreate):
     rt = _rt()
     if rt['data_service'].get_student(body.studentId) is None:
         raise HTTPException(404, f'student {body.studentId} not found')
-    served = rt['match_service'].set_match(body.studentId)
+    questions, pre_hints, post_hints = rt['analytics'].create_match(body.studentId)
     match = rt['match_store'].create(
-        body.studentId, dto.match_questions_dto(served[0]))
-    rt['data_service'].create_match(match['matchId'], 'match', 1)
+        body.studentId, dto.match_questions_dto(questions))
+    rt['analytics'].data_service.create_match(match['matchId'], 'match', 1)
     return {'matchId': match['matchId'], 'questions': match['questions'],
-            'pre_hints': served[1], 'post_hints': served[2], 'play_hints': served[3],
-            'general_music': served[4], 'question_music': served[5]}
+            'pre_hints': [dto.hint_dto(h) for h in pre_hints],
+            'post_hints': post_hints}
 
 
 @app.post('/matches/{match_id}/answers', response_model=AnswerAccepted)
@@ -217,16 +192,25 @@ def insert_questions(body: QuestionBatch, background: BackgroundTasks):
     inserted = 0
     for q in body.Questions:
         before = len(rt['data_service'].list_questions())
-        payload = q.model_dump(exclude_none=True)
-        rt['data_service'].add_question(**payload)
+        payload = q.model_dump(exclude_unset=True)
+        payload.setdefault('question_type', q.question_type)
+        if isinstance(payload.get('attrs'), dict) and q.attrs is not None:
+            payload['attrs'] = {
+                key: value
+                for key, value in payload['attrs'].items()
+                if key in q.attrs.model_fields_set
+            }
+        try:
+            rt['data_service'].add_question(**payload)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
         if len(rt['data_service'].list_questions()) > before:
             inserted += 1
 
     #relative measures shift with new content: recompute corpus-wide and
     #rebuild skill embeddings/similar-skills map (embedding cache makes
     #this cheap for incremental batches)
-    summary = reprocessing.reprocess_corpus(
-        rt['data_service'], rt['diagnosis_service'])
+    summary = rt['analytics'].reprocess_corpus()
 
     log.info('question batch | inserted=%d reprocessed=%s',
              inserted, summary)
@@ -298,20 +282,41 @@ def get_student_content_gaps(student_id: str):
     return {'contentGaps': rt['data_service'].get_content_gaps(student_id)}
 
 
-@app.get('/students/{student_id}/treatment-plan', response_model=TreatmentPlanOut)
-def get_student_treatment_plan(student_id: str):
+@app.get('/students/{student_id}/treatments', response_model=TreatmentsOut)
+def get_student_treatments(student_id: str):
     rt = _rt()
-    return {'treatmentPlan': rt['data_service'].get_treatment_plan(student_id) or {}}
+    rows = rt['data_service'].get_treatments(student_id)
+    return {'treatments': [dto.treatment_dto(row) for row in rows]}
 
 
-@app.put('/students/{student_id}/treatment-plan', response_model=TreatmentPlanOut)
-def put_student_treatment_plan(student_id: str, body: TreatmentPlanIn):
+@app.post('/students/{student_id}/treatments', response_model=TreatmentsOut)
+def post_student_treatment(student_id: str, body: TreatmentRow):
     rt = _rt()
     if rt['data_service'].get_student(student_id) is None:
         raise HTTPException(404, f'student {student_id} not found')
-    rt['data_service'].replace_treatment_plan(
-        student_id, datetime.now().isoformat(), body.treatmentPlan)
-    return {'treatmentPlan': rt['data_service'].get_treatment_plan(student_id) or {}}
+    rt['data_service'].create_treatment(
+        student_id, body.diagnosisId, body.questionAttribute,
+        body.queryOperator, body.value)
+    rows = rt['data_service'].get_treatments(student_id)
+    return {'treatments': [dto.treatment_dto(row) for row in rows]}
+
+
+@app.put('/students/{student_id}/treatments', response_model=TreatmentsOut)
+def put_student_treatments(student_id: str, body: TreatmentsIn):
+    rt = _rt()
+    if rt['data_service'].get_student(student_id) is None:
+        raise HTTPException(404, f'student {student_id} not found')
+    rows = [
+        {
+            'diagnosis_id': row.diagnosisId,
+            'question_attribute': row.questionAttribute,
+            'query_operator': row.queryOperator,
+            'value': row.value,
+        }
+        for row in body.treatments
+    ]
+    rt['data_service'].replace_treatments(student_id, rows)
+    return {'treatments': [dto.treatment_dto(row) for row in rt['data_service'].get_treatments(student_id)]}
 
 
 @app.get('/skills/{skill_id}')
@@ -336,17 +341,11 @@ def query_questions(body: QuestionQueryIn):
 
 
 @app.get('/hints/pre', response_model=HintsOut)
-def get_pre_hints(topic: Optional[str] = None,
-                  content_gap_type: Optional[str] = None,
-                  diagnosis: Optional[str] = None):
+def get_pre_hints(diagnosis: Optional[str] = None):
     rt = _rt()
     ds = rt['data_service']
-    if content_gap_type is not None and topic is not None:
-        hints = ds.get_pre_hints_by_content_gap_type(topic, content_gap_type)
-    elif diagnosis is not None:
+    if diagnosis is not None:
         hints = ds.get_pre_hints_by_diagnosis(diagnosis)
-    elif topic is not None:
-        hints = ds.get_pre_hints_by_topic(topic)
     else:
         hints = ds.list_pre_hints()
     return {'hints': [dto.hint_dto(h) for h in hints]}
@@ -376,24 +375,6 @@ def get_post_hint(hint_id: str):
     hint = rt['data_service'].get_post_hint(hint_id)
     if hint is None:
         raise HTTPException(404, f'post hint {hint_id} not found')
-    return dto.hint_dto(hint)
-
-
-@app.get('/hints/play', response_model=HintsOut)
-def get_play_hints(question_id: Optional[str] = None):
-    rt = _rt()
-    ds = rt['data_service']
-    hints = (ds.get_play_hints_by_question(question_id)
-             if question_id is not None else ds.list_play_hints())
-    return {'hints': [dto.hint_dto(h) for h in hints]}
-
-
-@app.get('/hints/play/{hint_id}')
-def get_play_hint(hint_id: str):
-    rt = _rt()
-    hint = rt['data_service'].get_play_hint(hint_id)
-    if hint is None:
-        raise HTTPException(404, f'play hint {hint_id} not found')
     return dto.hint_dto(hint)
 
 

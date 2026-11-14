@@ -12,7 +12,7 @@ import os
 import pandas as pd
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from services.log_setup import get_logger
-from services.Entities import Question, SkillCluster, Student, PreHint, PostHint, PlayHint, Unit, Lesson, LearningObjective
+from services.Entities import Question, SkillCluster, Student, PreHint, PostHint, Unit, Lesson, LearningObjective
 from services.Interfaces import SigletonMeta
 from services.storage.base import DataRepository
 from services.storage.memory import InMemoryRepository
@@ -57,9 +57,17 @@ class Data_Service(metaclass=SigletonMeta):
         
     #--- questions ------------------------------------------------------
     def add_question(self, **kwargs) -> None:
+        q_id = kwargs.get('q_id')
+        if q_id:
+            existing = self.repository.get_question(q_id)
+            if existing and existing[0] is not None:
+                # Duplicate question: repository insertion is a no-op and we
+                # must not overwrite the existing derived attributes.
+                self.repository.add_question(**kwargs)
+                return
+
         # 1. Add to repository
         self.repository.add_question(**kwargs)
-        q_id = kwargs.get('q_id')
         if not q_id:
             return
 
@@ -70,22 +78,34 @@ class Data_Service(metaclass=SigletonMeta):
             explicit_attrs |= set(attrs.keys())
 
         # 3. Immediately derive attributes and probabilities
-        q = self.repository.get_question(q_id)[0]
+        stored = self.repository.get_question(q_id)
+        q = stored[0] if stored else None
         if q and q.question_text:
             try:
-                # Build a minimal metadata frame for the single question
+                # Build a minimal metadata frame for the single question.
+                # DB-backed attributes are read from the hydrated entity; context
+                # fields that are not stored on QuestionContent come from the
+                # original request.
                 metadata = {
                     'question_id': [q.id],
-                    'Question_Text': [q.question_text],
-                    'Question_Language': [q.language],
-                    'Logical_Steps': [q.logical_steps],
+                    'question_text': [q.question_text],
+                    'Question_Language': [getattr(q, 'language', None) or 'en'],
+                    'variables_count': [getattr(q, 'variables_count', 0) or 0],
+                    'logical_steps': [getattr(q, 'logical_steps', 0) or 0],
+                    'bloom_taxonomy_level': [getattr(q, 'bloom_taxonomy_level', None)],
+                    'subject': [kwargs.get('subject') or getattr(q, 'subject', None)],
+                    'grade_band': [
+                        kwargs.get('grade_band')
+                        or kwargs.get('grade')
+                        or getattr(q, 'grade_band', None)
+                    ],
+                    'curriculum': [kwargs.get('curriculum')],
+                    'unit_id': [kwargs.get('unit_id') or getattr(q, 'unit_id', None)],
+                    'skill_cluster_id': [
+                        kwargs.get('skill_cluster_id')
+                        or getattr(q, 'skill_cluster_id', None)
+                    ],
                 }
-                # Include options content for solution-based derivations
-                if q.options:
-                    correct_opt = next((opt for opt in q.options if opt.is_correct), None)
-                    metadata['Correct_Answer_Content'] = [correct_opt.content if correct_opt else '']
-                else:
-                    metadata['Correct_Answer_Content'] = ['']
 
                 df = pd.DataFrame(metadata)
                 qp = question_processing_service()
@@ -94,11 +114,30 @@ class Data_Service(metaclass=SigletonMeta):
                 # Extract derived values for this question, but only overwrite
                 # attributes that were NOT explicitly provided by the caller.
                 row = enriched.iloc[0]
+                defaults = {
+                    'difficulty_level': 0.0,
+                    'language_level': 'Q1',
+                    'reasoning_level': 'Q1',
+                    'cognitive_load': 0.0,
+                    'cognitive_load_index': 0,
+                    'theoretical_time': 0.0,
+                    'language_challenging': 0,
+                    'language_challenge_type': None,
+                    'p_g': 0.0,
+                    'p_s': 0.0,
+                    'p_t': 0.0,
+                }
                 derived_attrs = {}
-                for key in ('difficulty_level', 'language_level', 'reasoning_level',
-                            'cognitive_load', 'cognitive_load_index', 'p_g', 'p_s', 'p_t'):
-                    if key not in explicit_attrs:
-                        derived_attrs[key] = row.get(key) or (0.0 if 'load' in key or 'g' in key or 's' in key or 't' in key else 'Q1')
+                for key, default in defaults.items():
+                    if key in explicit_attrs:
+                        continue
+                    if (key == 'theoretical_time'
+                            and {'theoretical_solving_time', 'time_allowed'} & explicit_attrs):
+                        continue
+                    value = row.get(key)
+                    if value is None or (isinstance(value, float) and pd.isna(value)):
+                        value = default
+                    derived_attrs[key] = value
                 if derived_attrs:
                     self.repository.update_question_attributes(q.id, derived_attrs)
             except Exception as exc:
@@ -147,9 +186,11 @@ class Data_Service(metaclass=SigletonMeta):
     def add_priors_history(self, student_id: str, timestamp: str, priors: dict) -> None:
         self.repository.add_priors_history(student_id, timestamp, priors)
 
-    def update_treatment_plan(self, student_id: str, timestamp: str,
-                              treatment_name: str, parameters: dict) -> None:
-        self.repository.update_treatment_plan(student_id, timestamp, treatment_name, parameters)
+    def create_treatment(self, student_id: str, diagnosis_id: str,
+                         question_attribute: str, query_operator: str,
+                         value) -> None:
+        self.repository.create_treatment(
+            student_id, diagnosis_id, question_attribute, query_operator, value)
 
     def get_responses(self, student_id: str) -> list[tuple]:
         return self.repository.get_responses(student_id)
@@ -159,6 +200,12 @@ class Data_Service(metaclass=SigletonMeta):
 
     def count_responses(self, student_id: str) -> int:
         return self.repository.count_responses(student_id)
+
+    def get_last_diagnosis_timestamp(self, student_id: str) -> str | None:
+        return self.repository.get_last_diagnosis_timestamp(student_id)
+
+    def count_responses_since(self, student_id: str, timestamp: str) -> int:
+        return self.repository.count_responses_since(student_id, timestamp)
 
     def get_priors(self, student_id: str) -> dict[str, float]:
         return self.repository.get_priors(student_id)
@@ -175,12 +222,14 @@ class Data_Service(metaclass=SigletonMeta):
     def get_content_gaps(self, student_id: str) -> dict[str, str]:
         return self.repository.get_content_gaps(student_id)
 
-    def get_treatment_plan(self, student_id: str) -> dict | None:
-        return self.repository.get_treatment_plan(student_id)
+    def get_treatments(self, student_id: str) -> list[dict]:
+        return self.repository.get_treatments(student_id)
 
-    def replace_treatment_plan(self, student_id: str, timestamp: str,
-                               treatment_plan: dict) -> None:
-        self.repository.replace_treatment_plan(student_id, timestamp, treatment_plan)
+    def replace_treatments(self, student_id: str, treatments: list[dict]) -> None:
+        self.repository.replace_treatments(student_id, treatments)
+
+    def clear_treatments(self, student_id: str) -> None:
+        self.repository.clear_treatments(student_id)
 
     def create_match(self, match_id: str, match_type: str,
                      num_participants: int = 1) -> None:
@@ -194,17 +243,14 @@ class Data_Service(metaclass=SigletonMeta):
     def get_pre_hint(self, hint_id: str) -> PreHint | None:
         return self.repository.get_pre_hint(hint_id)
 
-    def get_pre_hints_by_topic(self, topic: str) -> list[PreHint]:
-        return self.repository.get_pre_hints_by_topic(topic)
-
-    def get_pre_hints_by_content_gap_type(self, topic: str, content_gap_type: str) -> list[PreHint]:
-        return self.repository.get_pre_hints_by_content_gap_type(topic, content_gap_type)
-
     def get_pre_hints_by_diagnosis(self, diagnosis: str) -> list[PreHint]:
         return self.repository.get_pre_hints_by_diagnosis(diagnosis)
 
     def list_pre_hints(self) -> list[PreHint]:
         return self.repository.list_pre_hints()
+
+    def get_diagnostic_thresholds(self) -> dict[str, dict]:
+        return self.repository.get_diagnostic_thresholds()
 
     def add_post_hint(self, post_hint: PostHint) -> None:
         self.repository.add_post_hint(post_hint)
@@ -217,18 +263,6 @@ class Data_Service(metaclass=SigletonMeta):
 
     def list_post_hints(self) -> list[PostHint]:
         return self.repository.list_post_hints()
-
-    def add_play_hint(self, play_hint: PlayHint) -> None:
-        self.repository.add_play_hint(play_hint)
-
-    def get_play_hint(self, hint_id: str) -> PlayHint | None:
-        return self.repository.get_play_hint(hint_id)
-
-    def get_play_hints_by_question(self, q_id: str) -> list[PlayHint]:
-        return self.repository.get_play_hints_by_question(q_id)
-
-    def list_play_hints(self) -> list[PlayHint]:
-        return self.repository.list_play_hints()
 
     #--- query ----------------------------------------------------------
     def query(self, parameters: list | dict) -> dict:

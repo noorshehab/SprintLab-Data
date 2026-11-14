@@ -8,7 +8,6 @@ from services.question_processing.scibert_ner import ScienceEntityNER
 #shared instance - model loads lazily on first extraction, never at import
 _science_ner: ScienceEntityNER | None = None
 
-#delete this
 def get_variable_ner() -> ScienceEntityNER:
     global _science_ner
     if _science_ner is None:
@@ -20,8 +19,9 @@ def get_variable_ner() -> ScienceEntityNER:
 COLUMN_ALIASES = {
     'Question_ID': 'question_id',
     'Question_Text': 'question_text',
-    'Variables_Count': 'num_variables',
-    'Logical_Steps': 'num_steps',
+    'Variables_Count': 'variables_count',
+    'Logical_Steps': 'logical_steps',
+    'Difficulty_Level': 'difficulty_level',
 }
 BLOOM_TAX={
     'Remember':1,
@@ -31,13 +31,22 @@ BLOOM_TAX={
     'Evaluate':5,
     'Create':6
 }
+DEFAULT_BLOOM_LEVEL = 1
+
+MIN_THEORETICAL_TIME = 30
+SECONDS_PER_LOGICAL_STEP = 15
+
+def derive_theoretical_time(logical_steps):
+    """Theoretical solving time in seconds: 30s floor, +15s per logical step."""
+    steps = pd.to_numeric(pd.Series(logical_steps), errors='coerce').fillna(0)
+    return MIN_THEORETICAL_TIME + SECONDS_PER_LOGICAL_STEP * steps
 
 def _minmax(series):
     """Min-max normalize to [0, 1]."""
     s = pd.to_numeric(pd.Series(series), errors='coerce')
     mn, mx = s.min(), s.max()
     if pd.isna(mn) or pd.isna(mx) or mn == mx:
-        return s.fillna(0.0)
+        return pd.Series(0.0, index=s.index)
     return (s - mn) / (mx - mn)
 
 
@@ -48,12 +57,36 @@ def _z(series):
     return pd.Series(stats.zscore(s.fillna(s.mean())), index=s.index)
 
 
+def _bloom_level(value):
+    """Map a Bloom taxonomy label/number to its 1-6 ordinal, defaulting to 1."""
+    if value is None:
+        return DEFAULT_BLOOM_LEVEL
+    try:
+        if pd.isna(value):
+            return DEFAULT_BLOOM_LEVEL
+    except (TypeError, ValueError):
+        pass
+    if isinstance(value, (int, np.integer)):
+        return int(value)
+    if isinstance(value, (float, np.floating)) and float(value).is_integer():
+        return int(value)
+    return BLOOM_TAX.get(str(value).strip().title(), DEFAULT_BLOOM_LEVEL)
+
+
+def _bloom_aligned(bloom_tax, index):
+    if isinstance(bloom_tax, pd.Series):
+        return bloom_tax.reindex(index).map(_bloom_level)
+    return pd.Series([_bloom_level(bloom_tax)] * len(index), index=index)
+
+
 def derive_cognitive_load_index(variables_count, bloom_tax):
     """Cognitive load index, integer 1-5.
 
-    zscore(variables_count) , min-max scaled to 1-5. and the bloom tax level mapped 1-6
+    zscore(variables_count) plus the Bloom taxonomy level (1-6), min-max
+    scaled to 1-5.
     """
-    score = _z(variables_count)+BLOOM_TAX[bloom_tax]
+    index = pd.Series(variables_count).index
+    score = _z(variables_count) + _bloom_aligned(bloom_tax, index)
     scaled = _minmax(score) * 4 + 1  # [1, 5]
     return np.rint(scaled).astype(int)
 
@@ -76,9 +109,10 @@ def derive_language_level(question_length, vocabulary_richness, num_clauses, num
     return _safe_quartile(scaled)
 
 
-def derive_reasoning_level(logical_steps,bloom_tax):
-    """Reasoning difficulty labeled from number of solution steps and bloom taxonomy level mapped 1-6 """
-    score = _z(logical_steps) +BLOOM_TAX[bloom_tax]
+def derive_reasoning_level(logical_steps, bloom_tax):
+    """Reasoning difficulty labelled from logical steps and Bloom level."""
+    index = pd.Series(logical_steps).index
+    score = _z(logical_steps) + _bloom_aligned(bloom_tax, index)
     scaled = _minmax(score)
     return _safe_quartile(scaled)
 
@@ -102,16 +136,14 @@ def derive_vocabulary_richness(texts, languages):
 
 
 
-#change this so that theres not all these fallbacks 
-def derive_features(df, text_col=None, solutions_col=None, language_col='Question_Language'):
+def derive_features(df, text_col=None, language_col='Question_Language'):
     """Apply all derivations to a question metadata frame and return enriched copy.
 
-    Works with the generated question-set columns (Question_Text, Question_Language,
-    Variables_Count, Logical_Steps... ) as well as the legacy processed-schema names.
-    Any raw feature missing from the source set is fall-backed to a text/solution
-    derived proxy. Derived columns that are not part of the source set are still
-    produced: language_level, reasoning_level, cognitive_load, num_unknowns,
-    num_operations, p_s/p_g/p_t (the last three via prob_calcs).
+    Canonical source columns are ``question_text``, ``variables_count``,
+    ``logical_steps`` and ``bloom_taxonomy_level``. Legacy source names are
+    aliased in :data:`COLUMN_ALIASES`. Derived columns are produced for
+    language_level, reasoning_level, cognitive_load_index, language challenge
+    fields and the text-based features used by ``prob_calcs``.
     """
     out = df.copy()
 
@@ -125,44 +157,79 @@ def derive_features(df, text_col=None, solutions_col=None, language_col='Questio
     if rename:
         out = out.rename(columns=rename)
 
+    if 'question_text' not in out.columns:
+        out['question_text'] = ''
+    out['question_text'] = out['question_text'].fillna('')
+    texts = out['question_text'].astype(str)
+
     #language
-    if 'question_text' in out.columns:
-        langs = out['question_text'].map(lambda t: language_tools.detect_language(t))
-    else:
-        langs = pd.Series(['en'] * len(out), index=out.index)
+    langs = texts.map(lambda t: language_tools.detect_language(t))
     out['language'] = langs
 
-    #texts
-    if 'question_text' in out.columns:
-        texts = out['question_text'].fillna('')
-    else:
-        texts = pd.Series([''] * len(out), index=out.index)
-  
+    #vocabulary richness from text
+    out['vocabulary_richness'] = pd.Series(
+        derive_vocabulary_richness(texts, langs), index=out.index
+    )
 
-    #vocabulary richness & language challenge from text
-    out['vocabulary_richness'] = pd.Series(derive_vocabulary_richness(texts, langs), index=out.index)
- 
-    gb = out.get('grade_band', pd.Series([None] * len(out), index=out.index))
-    sub = out.get('subject', pd.Series([None] * len(out), index=out.index))
-    curr = out.get('curriculum', pd.Series([None] * len(out), index=out.index))
-    
+    def _column(name, default=None):
+        if name in out.columns:
+            return out[name]
+        return pd.Series([default] * len(out), index=out.index)
+
+    gb = _column('grade_band')
+    sub = _column('subject')
+    curr = _column('curriculum')
+    unit_ids = _column('unit_id')
+    skill_ids = _column('skill_cluster_id')
+    if 'Skill_Cluster_ID' in out.columns:
+        skill_ids = skill_ids.where(
+            skill_ids.notna() & (skill_ids.astype(str) != ''),
+            out['Skill_Cluster_ID'],
+        )
+
+    #subject: explicit specific subject wins, otherwise infer from the
+    #curriculum identifiers attached to the question
+    sub = pd.Series(
+        [
+            language_tools.infer_subject(s, u, k)
+            for s, u, k in zip(sub, unit_ids, skill_ids)
+        ],
+        index=out.index,
+    )
+    out['subject'] = sub
+
     challenge_results = derive_language_challenge(texts, langs, gb, sub, curr)
-    out['language_challenging'] = pd.Series([r['language_challenge'] for r in challenge_results], index=out.index)
-    out['language_challenge_type'] = pd.Series([r['language_challenge_type'] for r in challenge_results], index=out.index)
-    out['curriculum_vocab_score'] = pd.Series([r['curriculum_vocab_score'] for r in challenge_results], index=out.index)
+    out['language_challenging'] = pd.Series(
+        [r['language_challenge'] for r in challenge_results], index=out.index
+    )
+    out['language_challenge_type'] = pd.Series(
+        [r['language_challenge_type'] for r in challenge_results], index=out.index
+    )
+    out['curriculum_vocab_score'] = pd.Series(
+        [r['curriculum_vocab_score'] for r in challenge_results], index=out.index
+    )
 
+    #text length features
+    out['question_length'] = texts.map(lambda t: len(re.findall(r'\w+', t)) if t else 0)
+    out['num_sentences'] = texts.map(lambda t: len(re.findall(r'[.!?。؟]', t)) if t else 0)
+    out['num_clauses'] = texts.map(lambda t: len(re.findall(r'[,،;؛:]', t)) if t else 0)
 
-
-    #raw-feature fallbacks (only when the source set does not provide them)
-    out['question_length'] = texts.map(lambda t: len(re.findall(r'\w+', str(t))) if isinstance(t, str) else 0)
-    out['num_sentences'] = texts.map(lambda t: len(re.findall(r'[.!?。؟]', str(t))) if isinstance(t, str) else 0)
-    out['num_clauses'] = texts.map(lambda t: len(re.findall(r'[,،;؛:]', str(t))) if isinstance(t, str) else 0)
-    
+    #raw DB-backed features
+    if 'variables_count' not in out.columns:
+        out['variables_count'] = 0
+    if 'logical_steps' not in out.columns:
+        out['logical_steps'] = 0
+    out['variables_count'] = pd.to_numeric(out['variables_count'], errors='coerce').fillna(0)
+    out['logical_steps'] = pd.to_numeric(out['logical_steps'], errors='coerce').fillna(0)
+    bloom = out['bloom_taxonomy_level'] if 'bloom_taxonomy_level' in out.columns else pd.Series([None] * len(out), index=out.index)
 
     #quartiles
-    out['language_level'] = derive_language_level(out['question_length'], out['vocabulary_richness'], out['num_clauses'], out['num_sentences'],out['curriculum_vocab_score'])
-    out['reasoning_level'] = derive_reasoning_level(out['num_steps'], out['solution_vocab'])
-    out['cognitive_load_index'] = derive_cognitive_load_index(out['num_variables'], out['num_unknowns'])
-    
+    out['language_level'] = derive_language_level(
+        out['question_length'], out['vocabulary_richness'],
+        out['num_clauses'], out['num_sentences'], out['curriculum_vocab_score'],
+    )
+    out['reasoning_level'] = derive_reasoning_level(out['logical_steps'], bloom)
+    out['cognitive_load_index'] = derive_cognitive_load_index(out['variables_count'], bloom)
+    out['theoretical_time'] = derive_theoretical_time(out['logical_steps'])
 
     return out

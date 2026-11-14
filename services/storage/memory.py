@@ -5,9 +5,10 @@ Single-process reference implementation; swap for SqlAlchemyRepository
 """
 from __future__ import annotations
 import time
+from typing import Any
 
 from services.log_setup import get_logger
-from services.Entities import Question, SkillCluster, Student, PreHint, PostHint, PlayHint, Unit, Lesson, LearningObjective
+from services.Entities import Question, SkillCluster, Student, PreHint, PostHint, Unit, Lesson, LearningObjective
 from services.question_schema import resolve_attribute
 from services.storage.base import DataRepository
 
@@ -25,7 +26,7 @@ class InMemoryRepository(DataRepository):
         self.learning_objectives: dict[str, LearningObjective] = {}
         self.pre_hints: dict[str, PreHint] = {}
         self.post_hints: dict[str, PostHint] = {}
-        self.play_hints: dict[str, PlayHint] = {}
+        self.diagnostic_thresholds: dict[str, dict[str, Any]] = {}
 
     #--- students -------------------------------------------------------
     def add_student(self, student_id: str) -> None:
@@ -128,9 +129,11 @@ class InMemoryRepository(DataRepository):
     def add_priors_history(self, student_id: str, timestamp: str, priors: dict) -> None:
         self.students[student_id].add_priors_record(timestamp, priors)
 
-    def update_treatment_plan(self, student_id: str, timestamp: str,
-                              treatment_name: str, parameters: dict) -> None:
-        self.students[student_id].update_treatment_plan(timestamp, treatment_name, parameters)
+    def create_treatment(self, student_id: str, diagnosis_id: str,
+                         question_attribute: str, query_operator: str,
+                         value: Any) -> None:
+        self.students[student_id].upsert_treatment(
+            diagnosis_id, question_attribute, query_operator, value)
 
     def get_responses(self, student_id: str) -> list[tuple]:
         stu = self.students.get(student_id)
@@ -158,6 +161,18 @@ class InMemoryRepository(DataRepository):
     def count_responses(self, student_id: str) -> int:
         stu = self.students.get(student_id)
         return len(stu.get_responses()) if stu else 0
+
+    def get_last_diagnosis_timestamp(self, student_id: str) -> str | None:
+        stu = self.students.get(student_id)
+        keys = list(stu.get_diagnoses_history().keys()) if stu else []
+        return max(keys, key=str) if keys else None
+
+    def count_responses_since(self, student_id: str, timestamp: str) -> int:
+        stu = self.students.get(student_id)
+        if not stu:
+            return 0
+        return sum(1 for response in stu.get_responses()
+                   if str(response[1] or '') > str(timestamp))
 
     def get_priors(self, student_id: str) -> dict[str, float]:
         stu = self.students.get(student_id)
@@ -191,16 +206,24 @@ class InMemoryRepository(DataRepository):
         stu = self.students.get(student_id)
         return dict(stu.get_content_gaps()) if stu else {}
 
-    def get_treatment_plan(self, student_id: str) -> dict | None:
+    def get_treatments(self, student_id: str) -> list[dict[str, Any]]:
         stu = self.students.get(student_id)
-        if not stu:
-            return None
-        stored = stu.get_treatment_plan().get('treatment_plan')
-        return stored[1] if stored else None
+        return stu.get_treatments() if stu else []
 
-    def replace_treatment_plan(self, student_id: str, timestamp: str,
-                               treatment_plan: dict) -> None:
-        self.students[student_id].update_treatment_plan(timestamp, 'treatment_plan', treatment_plan)
+    def replace_treatments(self, student_id: str,
+                           treatments: list[dict[str, Any]]) -> None:
+        stu = self.students[student_id]
+        stu.clear_treatments()
+        for row in treatments:
+            stu.upsert_treatment(
+                row['diagnosis_id'],
+                row['question_attribute'],
+                row.get('query_operator', '='),
+                row.get('value'),
+            )
+
+    def clear_treatments(self, student_id: str) -> None:
+        self.students[student_id].clear_treatments()
 
     def create_match(self, match_id: str, match_type: str,
                      num_participants: int = 1) -> None:
@@ -224,7 +247,7 @@ class InMemoryRepository(DataRepository):
         if isinstance(parameters, dict):
             parameters = [parameters]
         if not parameters:
-            return {}
+            parameters = []
 
         def _norm(v):
             if isinstance(v, str):
@@ -247,7 +270,7 @@ class InMemoryRepository(DataRepository):
         def _apply(operator, value, threshold):
             v, t = _norm(value), _norm(threshold)
             op = operator.strip()
-            if op == '==':
+            if op in ('==', '='):
                 if isinstance(v, str) and isinstance(t, str):
                     return v.lower() == t.lower()
                 return v == t
@@ -332,18 +355,16 @@ class InMemoryRepository(DataRepository):
     def get_pre_hint(self, hint_id: str) -> PreHint | None:
         return self.pre_hints.get(hint_id)
 
-    def get_pre_hints_by_topic(self, topic: str) -> list[PreHint]:
-        return [h for h in self.pre_hints.values() if h.topic == topic]
-
-    def get_pre_hints_by_content_gap_type(self, topic: str, content_gap_type: str) -> list[PreHint]:
-        return [h for h in self.pre_hints.values()
-                if h.topic == topic and h.content_gap_type == content_gap_type]
-
     def get_pre_hints_by_diagnosis(self, diagnosis: str) -> list[PreHint]:
         return [h for h in self.pre_hints.values() if h.diagnosis == diagnosis]
 
     def list_pre_hints(self) -> list[PreHint]:
         return list(self.pre_hints.values())
+
+    #--- diagnostic thresholds ------------------------------------------
+    def get_diagnostic_thresholds(self) -> dict[str, dict[str, Any]]:
+        return {row['diagnosis_id']: dict(row)
+                for row in self.diagnostic_thresholds.values()}
 
     #--- post-hints -------------------------------------------------------
     def add_post_hint(self, post_hint: PostHint) -> None:
@@ -360,15 +381,3 @@ class InMemoryRepository(DataRepository):
         return list(self.post_hints.values())
 
     #--- play-hints -------------------------------------------------------
-    def add_play_hint(self, play_hint: PlayHint) -> None:
-        self.play_hints[play_hint.id] = play_hint
-
-    def get_play_hint(self, hint_id: str) -> PlayHint | None:
-        return self.play_hints.get(hint_id)
-
-    def get_play_hints_by_question(self, q_id: str) -> list[PlayHint]:
-        hints = [h for h in self.play_hints.values() if h.q_id == q_id]
-        return sorted(hints, key=lambda h: h.hint_order)
-
-    def list_play_hints(self) -> list[PlayHint]:
-        return list(self.play_hints.values())

@@ -32,7 +32,7 @@ def run_migration(host: str | None = None, user: str | None = None,
                 `ValidFrom` DATETIME DEFAULT CURRENT_TIMESTAMP,
                 `ValidTo` DATETIME NULL,
                 `Current` BOOLEAN DEFAULT TRUE
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
             """
         ),
         (
@@ -47,7 +47,7 @@ def run_migration(host: str | None = None, user: str | None = None,
                 `ValidFrom` DATETIME DEFAULT CURRENT_TIMESTAMP,
                 `ValidTo` DATETIME NULL,
                 `Current` BOOLEAN DEFAULT TRUE
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
             """
         ),
         (
@@ -61,7 +61,7 @@ def run_migration(host: str | None = None, user: str | None = None,
                 `ValidFrom` DATETIME DEFAULT CURRENT_TIMESTAMP,
                 `ValidTo` DATETIME NULL,
                 `Current` BOOLEAN DEFAULT TRUE
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
             """
         ),
         (
@@ -78,7 +78,7 @@ def run_migration(host: str | None = None, user: str | None = None,
                 `ValidTo` DATETIME NULL,
                 `Current` BOOLEAN DEFAULT TRUE,
                 INDEX `idx_skillcluster_logical` (`SkillClusterID`, `Current`)
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
             """
         ),
         (
@@ -90,7 +90,7 @@ def run_migration(host: str | None = None, user: str | None = None,
                 PRIMARY KEY (`skill_id`, `similar_skill_id`),
                 INDEX `idx_skill_similarities_skill` (`skill_id`),
                 INDEX `idx_skill_similarities_similar` (`similar_skill_id`)
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
             """
         ),
 
@@ -105,7 +105,7 @@ def run_migration(host: str | None = None, user: str | None = None,
                 `QuestionType` VARCHAR(64) NOT NULL,
                 `Current` BOOLEAN DEFAULT TRUE,
                 INDEX `idx_questioncontent_skill` (`SkillClusterID`)
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
             """
         ),
         (
@@ -121,7 +121,7 @@ def run_migration(host: str | None = None, user: str | None = None,
                 `DistractorReadingTrap` VARCHAR(128) NULL,
                 `DistractorImpulsive` BOOLEAN DEFAULT FALSE,
                 FOREIGN KEY (`QuestionID`) REFERENCES `QuestionContent`(`QuestionID`) ON DELETE CASCADE
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
             """
         ),
         (
@@ -140,6 +140,7 @@ def run_migration(host: str | None = None, user: str | None = None,
                 `RealWorldContext` BOOLEAN DEFAULT FALSE,
                 `MultiConceptFlag` BOOLEAN DEFAULT FALSE,
                 `CognitiveLoadIndex` INT NULL,
+                `LanguageChallenging` BOOLEAN DEFAULT FALSE,
                 `LanguageChallengeType` VARCHAR(128) NULL,
                 `ReasoningLevel` VARCHAR(64) NULL,
                 `LanguageLevel` VARCHAR(64) NULL,
@@ -151,7 +152,7 @@ def run_migration(host: str | None = None, user: str | None = None,
                 `ValidTo` DATETIME NULL,
                 `Current` BOOLEAN DEFAULT TRUE,
                 FOREIGN KEY (`QuestionID`) REFERENCES `QuestionContent`(`QuestionID`) ON DELETE CASCADE
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
             """
         ),
         (
@@ -163,7 +164,7 @@ def run_migration(host: str | None = None, user: str | None = None,
                 PRIMARY KEY (`QuestionID`, `SkillClusterID`),
                 FOREIGN KEY (`QuestionID`) REFERENCES `QuestionContent`(`QuestionID`) ON DELETE CASCADE,
                 INDEX `idx_prereq_skill` (`SkillClusterID`)
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
             """
         ),
 
@@ -176,7 +177,7 @@ def run_migration(host: str | None = None, user: str | None = None,
                 `CreatedTimeStamp` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 `MatchType` VARCHAR(64) NOT NULL,
                 `NumParticipants` INT DEFAULT 1
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
             """
         ),
         (
@@ -186,7 +187,7 @@ def run_migration(host: str | None = None, user: str | None = None,
                 `StudentID` VARCHAR(64) PRIMARY KEY,
                 `GradeBand` VARCHAR(32) NOT NULL DEFAULT '',
                 `Curriculum` VARCHAR(64) NOT NULL DEFAULT ''
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
             """
         ),
         (
@@ -207,7 +208,7 @@ def run_migration(host: str | None = None, user: str | None = None,
                 FOREIGN KEY (`StudentID`) REFERENCES `Student`(`StudentID`) ON DELETE CASCADE,
                 FOREIGN KEY (`QuestionID`) REFERENCES `QuestionContent`(`QuestionID`) ON DELETE CASCADE,
                 FOREIGN KEY (`OptionID`) REFERENCES `Options`(`OptionID`) ON DELETE SET NULL
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
             """
         ),
 
@@ -220,7 +221,7 @@ def run_migration(host: str | None = None, user: str | None = None,
                 `ClassID` VARCHAR(64) NOT NULL,
                 PRIMARY KEY (`StudentID`, `ClassID`),
                 FOREIGN KEY (`StudentID`) REFERENCES `Student`(`StudentID`) ON DELETE CASCADE
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
             """
         ),
         (
@@ -237,7 +238,7 @@ def run_migration(host: str | None = None, user: str | None = None,
                 PRIMARY KEY (`StudentID`, `SkillClusterID`, `Timestamp`),
                 FOREIGN KEY (`StudentID`) REFERENCES `Student`(`StudentID`) ON DELETE CASCADE,
                 INDEX `idx_mastery_skill` (`SkillClusterID`)
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
             """
         ),
 
@@ -249,11 +250,16 @@ def run_migration(host: str | None = None, user: str | None = None,
                 `DiagnosisVersionID` VARCHAR(64) PRIMARY KEY,
                 `DiagnosisID` VARCHAR(64) NOT NULL,
                 `DiagnosisName` VARCHAR(128) NOT NULL,
-                `Threshold` FLOAT NOT NULL,
+                `Mean` FLOAT NULL,
+                `Std` FLOAT NULL,
+                `SampleSize` INT NULL,
+                `Threshold` FLOAT NULL,
+                `TestType` VARCHAR(16) NOT NULL DEFAULT 'ci',
                 `ValidFrom` DATETIME DEFAULT CURRENT_TIMESTAMP,
                 `ValidTo` DATETIME NULL,
-                `Current` BOOLEAN DEFAULT TRUE
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+                `Current` BOOLEAN DEFAULT TRUE,
+                INDEX `idx_diagthresh_diagnosisid` (`DiagnosisID`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
             """
         ),
         (
@@ -267,7 +273,7 @@ def run_migration(host: str | None = None, user: str | None = None,
                 `Current` BOOLEAN DEFAULT TRUE,
                 PRIMARY KEY (`StudentID`, `DiagnosisID`, `Timestamp`),
                 FOREIGN KEY (`StudentID`) REFERENCES `Student`(`StudentID`) ON DELETE CASCADE
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
             """
         ),
         (
@@ -281,7 +287,7 @@ def run_migration(host: str | None = None, user: str | None = None,
                 `QueryOperator` VARCHAR(16) NOT NULL DEFAULT '=',
                 PRIMARY KEY (`StudentID`, `DiagnosisID`, `QuestionAttribute`),
                 FOREIGN KEY (`StudentID`) REFERENCES `Student`(`StudentID`) ON DELETE CASCADE
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
             """
         ),
 
@@ -292,11 +298,11 @@ def run_migration(host: str | None = None, user: str | None = None,
             CREATE TABLE IF NOT EXISTS `pre_hints` (
                 `hint_id` VARCHAR(64) PRIMARY KEY,
                 `hint_text` TEXT NOT NULL,
-                `topic` VARCHAR(128) NULL,
-                `content_gap_type` VARCHAR(128) NULL,
-                `diagnosis` VARCHAR(128) NULL,
-                `hint_type` VARCHAR(64) DEFAULT 'content_gap'
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+                `diagnosis` VARCHAR(64) NOT NULL,
+                `hint_type` VARCHAR(64) DEFAULT 'diagnosis',
+                INDEX `idx_pre_hints_diagnosis` (`diagnosis`),
+                FOREIGN KEY (`diagnosis`) REFERENCES `DiagnosticThresholds`(`DiagnosisID`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
             """
         ),
         (
@@ -308,19 +314,7 @@ def run_migration(host: str | None = None, user: str | None = None,
                 `question_id` VARCHAR(64) NOT NULL,
                 `hint_order` INT DEFAULT 0,
                 FOREIGN KEY (`question_id`) REFERENCES `QuestionContent`(`QuestionID`) ON DELETE CASCADE
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-            """
-        ),
-        (
-            "play_hints",
-            """
-            CREATE TABLE IF NOT EXISTS `play_hints` (
-                `hint_id` VARCHAR(64) PRIMARY KEY,
-                `hint_text` TEXT NOT NULL,
-                `q_id` VARCHAR(64) NOT NULL,
-                `hint_order` INT DEFAULT 0,
-                FOREIGN KEY (`q_id`) REFERENCES `QuestionContent`(`QuestionID`) ON DELETE CASCADE
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
             """
         ),
     ]
@@ -329,13 +323,34 @@ def run_migration(host: str | None = None, user: str | None = None,
         with conn.cursor() as cursor:
             print(f"Ensuring database `{db_name}` exists...")
             cursor.execute(
-                f"CREATE DATABASE IF NOT EXISTS `{db_name}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+                f"CREATE DATABASE IF NOT EXISTS `{db_name}` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;"
+            )
+            cursor.execute(
+                f"ALTER DATABASE `{db_name}` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;"
             )
             cursor.execute(f"USE `{db_name}`;")
 
             for table_name, query in table_queries:
                 print(f"Creating table `{table_name}`...")
                 cursor.execute(query)
+
+            # Bring pre-existing QuestionDiagnostics tables in line with the
+            # current schema (CREATE TABLE IF NOT EXISTS is a no-op for them).
+            cursor.execute(
+                """
+                SELECT COUNT(*) AS n FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = %s AND TABLE_NAME = 'QuestionDiagnostics'
+                  AND COLUMN_NAME = 'LanguageChallenging';
+                """,
+                (db_name,),
+            )
+            if cursor.fetchone()["n"] == 0:
+                print("Adding QuestionDiagnostics.LanguageChallenging...")
+                cursor.execute(
+                    "ALTER TABLE `QuestionDiagnostics` "
+                    "ADD COLUMN `LanguageChallenging` BOOLEAN DEFAULT FALSE "
+                    "AFTER `CognitiveLoadIndex`;"
+                )
 
             cursor.execute("SHOW TABLES;")
             existing_tables = [list(row.values())[0] for row in cursor.fetchall()]

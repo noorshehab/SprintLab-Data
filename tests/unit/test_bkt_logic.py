@@ -15,8 +15,6 @@ from services.knowledge_tracing.BKT import next_response, update_prior
 from services.knowledge_tracing.knowledge_tracing_engine import (
     knowledge_tracing_engine,
 )
-from services.Diagnosis_service import Diagnosis_service
-from unittest.mock import MagicMock
 
 G, S, T = 0.2, 0.1, 0.017  # realistic guess/slip/transition parameters
 
@@ -69,7 +67,7 @@ def test_next_response_prediction_threshold():
     assert predicts_correct_low == 0
 
 
-#--- engine path through the mediator -------------------------------------
+#--- engine path ----------------------------------------------------------
 
 @pytest.fixture
 def wired_engine():
@@ -77,8 +75,7 @@ def wired_engine():
     ds.add_student('S-BKT')
     # one question per skill so similar-skill propagation stays out of the way
     ds.add_question(q_id='q_ok', skill_cluster_id='KC_OK', p_g=G, p_s=S, p_t=T)
-    kt = knowledge_tracing_engine()
-    Diagnosis_service(kt, MagicMock(), ds, MagicMock())
+    kt = knowledge_tracing_engine(ds)
     return kt, ds
 
 

@@ -21,12 +21,12 @@ def create_scd2_stored_procedures(host: str | None = None, user: str | None = No
         # 1. Update Unit Version (SCD Type 2)
         "sp_update_unit_scd2": """
         CREATE PROCEDURE sp_update_unit_scd2(
-            IN p_unit_id VARCHAR(64),
-            IN p_language VARCHAR(16),
-            IN p_curriculum VARCHAR(64),
-            IN p_grade VARCHAR(32),
-            IN p_unit_name VARCHAR(255),
-            IN p_unit_content TEXT
+            IN p_unit_id VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci,
+            IN p_language VARCHAR(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci,
+            IN p_curriculum VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci,
+            IN p_grade VARCHAR(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci,
+            IN p_unit_name VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci,
+            IN p_unit_content TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci
         )
         BEGIN
             DECLARE v_now DATETIME;
@@ -68,10 +68,10 @@ def create_scd2_stored_procedures(host: str | None = None, user: str | None = No
         # 2. Update Lesson Version (SCD Type 2)
         "sp_update_lesson_scd2": """
         CREATE PROCEDURE sp_update_lesson_scd2(
-            IN p_lesson_id VARCHAR(64),
-            IN p_unit_id VARCHAR(64),
-            IN p_lesson_name VARCHAR(255),
-            IN p_lesson_content TEXT
+            IN p_lesson_id VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci,
+            IN p_unit_id VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci,
+            IN p_lesson_name VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci,
+            IN p_lesson_content TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci
         )
         BEGIN
             DECLARE v_now DATETIME;
@@ -109,9 +109,9 @@ def create_scd2_stored_procedures(host: str | None = None, user: str | None = No
         # 3. Update Learning Objective Version (SCD Type 2)
         "sp_update_learning_objective_scd2": """
         CREATE PROCEDURE sp_update_learning_objective_scd2(
-            IN p_learning_objective_id VARCHAR(64),
-            IN p_lesson_id VARCHAR(64),
-            IN p_learning_objective_content TEXT
+            IN p_learning_objective_id VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci,
+            IN p_lesson_id VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci,
+            IN p_learning_objective_content TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci
         )
         BEGIN
             DECLARE v_now DATETIME;
@@ -147,11 +147,11 @@ def create_scd2_stored_procedures(host: str | None = None, user: str | None = No
         # 4. Update Skill Cluster Version (SCD Type 2)
         "sp_update_skill_cluster_scd2": """
         CREATE PROCEDURE sp_update_skill_cluster_scd2(
-            IN p_skill_cluster_id VARCHAR(64),
-            IN p_lesson_id VARCHAR(64),
-            IN p_unit_id VARCHAR(64),
-            IN p_learning_objective_id VARCHAR(64),
-            IN p_skill_cluster_content TEXT
+            IN p_skill_cluster_id VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci,
+            IN p_lesson_id VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci,
+            IN p_unit_id VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci,
+            IN p_learning_objective_id VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci,
+            IN p_skill_cluster_content TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci
         )
         BEGIN
             DECLARE v_now DATETIME;
@@ -219,11 +219,11 @@ def create_student_scd_procedures(host: str | None = None, user: str | None = No
         # -------------------------------------------------------------
         "sp_record_student_mastery": """
         CREATE PROCEDURE sp_record_student_mastery(
-            IN p_student_id VARCHAR(64),
-            IN p_skill_cluster_id VARCHAR(64),
+            IN p_student_id VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci,
+            IN p_skill_cluster_id VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci,
             IN p_mastery FLOAT,
             IN p_content_gap BOOLEAN,
-            IN p_content_gap_type VARCHAR(128)
+            IN p_content_gap_type VARCHAR(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci
         )
         BEGIN
             DECLARE v_now DATETIME;
@@ -267,8 +267,8 @@ def create_student_scd_procedures(host: str | None = None, user: str | None = No
         # -------------------------------------------------------------
         "sp_record_student_diagnostic": """
         CREATE PROCEDURE sp_record_student_diagnostic(
-            IN p_student_id VARCHAR(64),
-            IN p_diagnosis_id VARCHAR(64),
+            IN p_student_id VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci,
+            IN p_diagnosis_id VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci,
             IN p_delta FLOAT
         )
         BEGIN

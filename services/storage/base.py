@@ -12,7 +12,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Any
 
-from services.Entities import Question, SkillCluster, Student, PreHint, PostHint, PlayHint, Unit, Lesson, LearningObjective
+from services.Entities import Question, SkillCluster, Student, PreHint, PostHint, Unit, Lesson, LearningObjective
 
 
 class DataRepository(ABC):
@@ -85,10 +85,6 @@ class DataRepository(ABC):
     def add_priors_history(self, student_id: str, timestamp: str, priors: dict) -> None: ...
 
     @abstractmethod
-    def update_treatment_plan(self, student_id: str, timestamp: str,
-                              treatment_name: str, parameters: dict) -> None: ...
-
-    @abstractmethod
     def get_responses(self, student_id: str) -> list[tuple]:
         """Return response tuples in chronological order."""
 
@@ -98,6 +94,14 @@ class DataRepository(ABC):
 
     @abstractmethod
     def count_responses(self, student_id: str) -> int: ...
+
+    @abstractmethod
+    def get_last_diagnosis_timestamp(self, student_id: str) -> str | None:
+        """Timestamp of the student's most recent diagnosis run."""
+
+    @abstractmethod
+    def count_responses_since(self, student_id: str, timestamp: str) -> int:
+        """Count responses recorded after a diagnosis timestamp."""
 
     @abstractmethod
     def get_priors(self, student_id: str) -> dict[str, float]: ...
@@ -115,11 +119,19 @@ class DataRepository(ABC):
     def get_content_gaps(self, student_id: str) -> dict[str, str]: ...
 
     @abstractmethod
-    def get_treatment_plan(self, student_id: str) -> dict | None: ...
+    def create_treatment(self, student_id: str, diagnosis_id: str,
+                         question_attribute: str, query_operator: str,
+                         value: Any) -> None: ...
 
     @abstractmethod
-    def replace_treatment_plan(self, student_id: str, timestamp: str,
-                               treatment_plan: dict) -> None: ...
+    def get_treatments(self, student_id: str) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
+    def replace_treatments(self, student_id: str,
+                           treatments: list[dict[str, Any]]) -> None: ...
+
+    @abstractmethod
+    def clear_treatments(self, student_id: str) -> None: ...
 
     @abstractmethod
     def create_match(self, match_id: str, match_type: str,
@@ -142,16 +154,15 @@ class DataRepository(ABC):
     def get_pre_hint(self, hint_id: str) -> PreHint | None: ...
 
     @abstractmethod
-    def get_pre_hints_by_topic(self, topic: str) -> list[PreHint]: ...
-
-    @abstractmethod
-    def get_pre_hints_by_content_gap_type(self, topic: str, content_gap_type: str) -> list[PreHint]: ...
-
-    @abstractmethod
     def get_pre_hints_by_diagnosis(self, diagnosis: str) -> list[PreHint]: ...
 
     @abstractmethod
     def list_pre_hints(self) -> list[PreHint]: ...
+
+    #--- diagnostic thresholds -------------------------------------------
+    @abstractmethod
+    def get_diagnostic_thresholds(self) -> dict[str, dict[str, Any]]:
+        """Return the current threshold row for each diagnosis, keyed by id."""
 
     #--- post-hints -------------------------------------------------------
     @abstractmethod
@@ -165,16 +176,3 @@ class DataRepository(ABC):
 
     @abstractmethod
     def list_post_hints(self) -> list[PostHint]: ...
-
-    #--- play-hints -------------------------------------------------------
-    @abstractmethod
-    def add_play_hint(self, play_hint: PlayHint) -> None: ...
-
-    @abstractmethod
-    def get_play_hint(self, hint_id: str) -> PlayHint | None: ...
-
-    @abstractmethod
-    def get_play_hints_by_question(self, q_id: str) -> list[PlayHint]: ...
-
-    @abstractmethod
-    def list_play_hints(self) -> list[PlayHint]: ...

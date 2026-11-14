@@ -83,9 +83,13 @@ def test_student_state_writes(repo):
     repo.add_priors_history('S1', ts, {'KC-1': 0.5})
     assert ts in student.get_priors_history()
 
-    repo.update_treatment_plan('S1', ts, 'treatment_plan',
-                               ({'general': {}}, {'specific': {}}))
-    assert 'treatment_plan' in student.get_treatment_plan()
+    repo.create_treatment('S1', 'language', 'language_level', '==', 'Q1')
+    assert repo.get_treatments('S1') == [{
+        'diagnosis_id': 'language',
+        'question_attribute': 'language_level',
+        'query_operator': '==',
+        'value': 'Q1',
+    }]
 
 
 def test_skills(repo):
@@ -128,6 +132,57 @@ class FakePostgresRepository(DataRepository):
     def get_skill(self, skill_id):
         return None
 
+    def add_unit(self, unit):
+        pass
+
+    def get_unit(self, unit_id):
+        return None
+
+    def add_lesson(self, lesson):
+        pass
+
+    def get_lesson(self, lesson_id):
+        return None
+
+    def add_learning_objective(self, learning_objective):
+        pass
+
+    def get_learning_objective(self, learning_objective_id):
+        return None
+
+    def get_priors(self, student_id):
+        return {}
+
+    def get_responses(self, student_id):
+        return []
+
+    def get_response_records(self, student_id):
+        return []
+
+    def count_responses(self, student_id):
+        return 0
+
+    def get_last_diagnosis_timestamp(self, student_id):
+        return None
+
+    def count_responses_since(self, student_id, timestamp):
+        return 0
+
+    def get_diagnoses(self, student_id):
+        return []
+
+    def get_diagnoses_history(self, student_id, window=2):
+        return []
+
+    def get_content_gaps(self, student_id):
+        return {}
+
+    def get_priors_history(self, student_id, window=2):
+        return []
+
+    def create_match(self, match_id, match_type, num_participants=1):
+        pass
+
     def update_priors(self, student_id, skill_id, new_prior):
         pass
 
@@ -143,7 +198,17 @@ class FakePostgresRepository(DataRepository):
     def add_priors_history(self, student_id, timestamp, priors):
         pass
 
-    def update_treatment_plan(self, student_id, timestamp, treatment_name, parameters):
+    def create_treatment(self, student_id, diagnosis_id, question_attribute,
+                         query_operator, value):
+        pass
+
+    def get_treatments(self, student_id):
+        return []
+
+    def replace_treatments(self, student_id, treatments):
+        pass
+
+    def clear_treatments(self, student_id):
         pass
 
     def query(self, parameters):
@@ -155,17 +220,14 @@ class FakePostgresRepository(DataRepository):
     def get_pre_hint(self, hint_id):
         return None
 
-    def get_pre_hints_by_topic(self, topic):
-        return []
-
-    def get_pre_hints_by_content_gap_type(self, topic, content_gap_type):
-        return []
-
     def get_pre_hints_by_diagnosis(self, diagnosis):
         return []
 
     def list_pre_hints(self):
         return []
+
+    def get_diagnostic_thresholds(self):
+        return {}
 
     def add_post_hint(self, post_hint):
         pass
@@ -178,19 +240,6 @@ class FakePostgresRepository(DataRepository):
 
     def list_post_hints(self):
         return []
-
-    def add_play_hint(self, play_hint):
-        pass
-
-    def get_play_hint(self, hint_id):
-        return None
-
-    def get_play_hints_by_question(self, q_id):
-        return []
-
-    def list_play_hints(self):
-        return []
-
 
 def test_swap_test_data_service_accepts_any_repository():
     fake = FakePostgresRepository()

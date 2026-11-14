@@ -2,19 +2,46 @@ import numpy as np
 import pandas as pd
 import scipy.stats as stats
 
-#create a dictionary of parameters for every diagnosis
-parameters={'reasoning':{'mean':-0.1933,'std':0.0705,'count':2891},
-            'language':{'mean':-0.1668,'std':0.0673,'count':2891},
-            'attention_span':{'mean':2.679,'std':0.546,'count':2891},
-            'flexibility':{'mean':-0.0705,'std':0.0322,'count':2891},
-            # (edited by mostafa nashaat reason: adding frustration threshold parameters using 2nd pass logic on train set)
-            'frustration':{'mean':-0.2943,'std':0.0432,'count':1736},
-            # (edited by mostafa nashaat reason: adding working memory threshold parameters on train set)
-            'working_memory':{'mean':-0.2232,'std':0.0479,'count':959},
-            'processing_speed':{'mean':-0.1226,'std':0.0782,'count':2885},
-            'stress':{'stress_ratio':2.0},
-            'impulsivity':{'impulse_error_rate':0.33}
-        }
+# Fallback parameters used when the DiagnosticThresholds table has no rows
+# (e.g. the in-memory test repository).  The database is the source of truth:
+# diagnosis() accepts a {diagnosis_id: row} mapping loaded by the engine.
+DEFAULT_PARAMETERS = {
+    'reasoning': {
+        'mean': -0.1933, 'std': 0.0705, 'sample_size': 2891, 'test_type': 'ci'},
+    'language': {
+        'mean': -0.1668, 'std': 0.0673, 'sample_size': 2891, 'test_type': 'ci'},
+    'attention_span': {
+        'mean': 2.679, 'std': 0.546, 'sample_size': 2891, 'test_type': 'ci'},
+    'flexibility': {
+        'mean': -0.0705, 'std': 0.0322, 'sample_size': 2891, 'test_type': 'ci'},
+    # (edited by mostafa nashaat reason: adding frustration threshold parameters using 2nd pass logic on train set)
+    'frustration': {
+        'mean': -0.2943, 'std': 0.0432, 'sample_size': 1736, 'test_type': 'ci'},
+    # (edited by mostafa nashaat reason: adding working memory threshold parameters on train set)
+    'working_memory': {
+        'mean': -0.2232, 'std': 0.0479, 'sample_size': 959, 'test_type': 'ci'},
+    'processing_speed': {
+        'mean': -0.1226, 'std': 0.0782, 'sample_size': 2885, 'test_type': 'ci'},
+    'stress': {'threshold': 2.0, 'test_type': 'threshold'},
+    'impulsiveness': {'threshold': 0.33, 'test_type': 'threshold'},
+}
+
+# Legacy alias kept for callers that imported the old dict.
+parameters = DEFAULT_PARAMETERS
+
+
+def _threshold_row(thresholds, diagnosis_id):
+    row = (thresholds or {}).get(diagnosis_id) or DEFAULT_PARAMETERS[diagnosis_id]
+    return row
+
+
+def _ci_test(delta, row, confidence=0.75):
+    return CI(delta, row['mean'], row['std'],
+              row.get('sample_size') or row.get('count'), confidence)
+
+
+def _direct_test(metric, row):
+    return test_threshold(metric, row['threshold'])
 
 def CI(delta,diagnosis_mean,diagnosis_std,n,confidence=0.75):
     se=diagnosis_std/np.sqrt(n)
@@ -35,13 +62,17 @@ def stress(df):
     no_stress_conditions=df[df['stress_triggers']==0]
     return stress_conditions['error'].mean()/no_stress_conditions['error'].mean() if no_stress_conditions['error'].mean()>0 else np.nan
 
-def implusivity(df):
+def impulsiveness_ratio(df):
     impluse_error=df[df['atag']=='Distactor_Impulsive']
     regular_error=df[df['error']==1]
-    return len(impluse_error)/len(regular_error) if len(regular_error)!= 0 else np.nan 
+    return len(impluse_error)/len(regular_error) if len(regular_error)!= 0 else np.nan
 
 
-#functions that calculate the deltas
+# Legacy spelling kept for callers/tests.
+implusivity = impulsiveness_ratio
+
+
+
 def processing_speed(df):
     tp_col = 'time_pressure_flag' if 'time_pressure_flag' in df.columns else 'time_pressure'
     time_pressure=df[df[tp_col]==1]
@@ -165,12 +196,12 @@ def working_memory_delta(df):
 
 #diagnosis function: inputs-> student responses  
 
-def diagnosis(df):
-    #return the list of diagnoses
-
+def diagnosis(df, thresholds=None):
+    #thresholds: {diagnosis_id: row} loaded from DiagnosticThresholds; falls
+    #back to DEFAULT_PARAMETERS when the repository has no rows
     processing_speed_delta=processing_speed(df)
     stress_ratio=stress(df)
-    impulsivity_ratio=implusivity(df)
+    impulsivity_ratio=impulsiveness_ratio(df)
     reasoning_delta=reasoning(df)
     language_delta=language(df)
     switch_delta=switch(df)
@@ -180,16 +211,16 @@ def diagnosis(df):
     working_memory_val=working_memory_delta(df)
 
     #tests
-    processing_speed_test=CI(processing_speed_delta,parameters['processing_speed']['mean'],parameters['processing_speed']['std'],parameters['processing_speed']['count'])
-    stress_test=test_threshold(stress_ratio,parameters['stress']['stress_ratio'])
-    implusivity_test=test_threshold(impulsivity_ratio,parameters['impulsivity']['impulse_error_rate'])
-    reasoning_test=CI(reasoning_delta,parameters['reasoning']['mean'],parameters['reasoning']['std'],parameters['reasoning']['count'])
-    language_test=CI(language_delta,parameters['language']['mean'],parameters['language']['std'],parameters['language']['count'])
-    switch_test=CI(switch_delta,parameters['flexibility']['mean'],parameters['flexibility']['std'],parameters['flexibility']['count'])
-    attention_test=CI(attention_delta,parameters['attention_span']['mean'],parameters['attention_span']['std'],parameters['attention_span']['count'])  
+    processing_speed_test=_ci_test(processing_speed_delta, _threshold_row(thresholds, 'processing_speed'))
+    stress_test=_direct_test(stress_ratio, _threshold_row(thresholds, 'stress'))
+    impulsiveness_test=_direct_test(impulsivity_ratio, _threshold_row(thresholds, 'impulsiveness'))
+    reasoning_test=_ci_test(reasoning_delta, _threshold_row(thresholds, 'reasoning'))
+    language_test=_ci_test(language_delta, _threshold_row(thresholds, 'language'))
+    switch_test=_ci_test(switch_delta, _threshold_row(thresholds, 'flexibility'))
+    attention_test=_ci_test(attention_delta, _threshold_row(thresholds, 'attention_span'))
     # (edited by mostafa nashaat reason: add frustration and working memory test to diagnosis)
-    frustration_test=CI(frustration_val,parameters['frustration']['mean'],parameters['frustration']['std'],parameters['frustration']['count'])
-    working_memory_test=CI(working_memory_val,parameters['working_memory']['mean'],parameters['working_memory']['std'],parameters['working_memory']['count'])
+    frustration_test=_ci_test(frustration_val, _threshold_row(thresholds, 'frustration'))
+    working_memory_test=_ci_test(working_memory_val, _threshold_row(thresholds, 'working_memory'))
 
     diagnoses=[]
     if reasoning_test:
@@ -209,11 +240,11 @@ def diagnosis(df):
         diagnoses.append('processing_speed')
     if stress_test:
         diagnoses.append('stress')
-    if implusivity_test:
-        diagnoses.append('impulsive')
+    if impulsiveness_test:
+        diagnoses.append('impulsiveness')
     
 
     # (edited by mostafa nashaat reason: add frustration and working memory results to returned series)
     return pd.Series({ 'processing_speed':processing_speed_delta,'stress_ratio':stress_ratio,'reasoning':reasoning_delta,'language':language_delta,'flexibility':switch_delta,'attention':attention_delta,'frustration':frustration_val, 'working_memory':working_memory_val,'impulse_error_rate':impulsivity_ratio,
-                      'processing_speed_diag':processing_speed_test,'impulsivity_diag':implusivity_test,'stress_diag':stress_test,'reasoning_diag':reasoning_test,'language_diag':language_test,'flexibility_diag':switch_test,'attention_diag':attention_test,'frustration_diag':frustration_test, 'working_memory_diag':working_memory_test
+                      'processing_speed_diag':processing_speed_test,'impulsiveness_diag':impulsiveness_test,'stress_diag':stress_test,'reasoning_diag':reasoning_test,'language_diag':language_test,'flexibility_diag':switch_test,'attention_diag':attention_test,'frustration_diag':frustration_test, 'working_memory_diag':working_memory_test
                       ,'diagnoses':diagnoses})

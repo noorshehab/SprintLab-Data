@@ -5,7 +5,8 @@
 - **`student`** — id, priors `{skill: float}`, responses list of
   `(q_id, correct, time, stress_trigger, atag)` tuples, diagnoses, deltas
   history / diagnoses history (`{timestamp: ...}`), priors history,
-  treatment plan `{name: (timestamp, params)}`, content gaps.
+  flat treatment rows `[{diagnosis_id, question_attribute,
+  query_operator, value}]`, content gaps.
 - **`question`** — ~50 fields; the serving-relevant ones are `skill_ids`,
   `difficulty_level`, `bloom_taxonomy_level`, `language_level`,
   `reasoning_level`, `cognitive_load(_index)`, `logical_steps`,
@@ -61,24 +62,28 @@ Requires `stress_triggers` and `atag` on answers or those two metrics stay NaN.
 
 ## Treatment plans (`Treatment_service.py`)
 
-Initial map (diagnosis/gap → query constraint, canonical field names):
+Initial map (diagnosis/gap → treatment, canonical field names):
 
-| Diagnosis | Constraint |
+| Diagnosis | Treatment |
 |---|---|
-| language | `language_level == 'Q1'` |
-| working_memory | `cognitive_load <= 1` |
-| processing_speed | `time_pressure_flag == False` |
-| attention_span | `logical_steps <= 3` |
-| flexibility | `multi_concept_flag == True` |
-| stress | `time_pressure_flag == False` |
-| time_management | `time_allowed <= 180, logical_steps <= 2` |
-| Gap_Absence | `bloom_taxonomy_level ∈ [Remember, Understand]` |
-| Gap_Concept | `visual_dependency == True` |
+| working_memory | `cognitive_load <= 1` (query) |
+| processing_speed | `time_allowed <= 180, logical_steps <= 2` (query) |
+| flexibility | `interleave == 0` (ordering-only: block practice, never queried) |
+| attention_span | `interleave_difficult == 0` (ordering-only: hard-first with creep, never queried) |
+| Gap_Absence | `bloom_taxonomy_level ∈ [Remember, Understand]` (query) |
+| Gap_Concept | `visual_dependency == True` (query; currently commented out) |
+| language | `language_level == 'Q1'` (query; currently commented out) |
+
+`flexibility` and `attention_span` are stored as treatment rows so the
+escalation engine and the API can see them, but `Question_Selection_Service`
+never turns them into database query conditions - they are applied to the
+already-selected match by `Match_Service`.
 
 Updates scale numeric parameters by % improvement of the matching delta
 between the last two windows, with one-way escalations at ≥10/20/40%:
-`language_level` Q2→Q4, working-memory load +1 tier, time +60s/+2 steps per
-tier. Content-gap constraints scale by per-skill prior improvement.
+working-memory load 1→2→3→4, processing speed +60s/+2 steps per tier
+(time_allowed +180s/+6 steps at 40%), interleave and interleave_difficult
+0→1→2→3. Content-gap constraints scale by per-skill prior improvement.
 
 Unmapped diagnoses (`reasoning`, `frustration`, `impulsive`) produce no
 constraints today — known roadmap item.
@@ -94,9 +99,12 @@ constraints today — known roadmap item.
 3. `ContextualBandit.select` scores `(1 − mean(priors_on_skills)) × difficulty
    × p_g`, samples with a confidence bonus over observed rewards, returns top-N
    (10). `update()` absorbs observed rewards per context bucket.
-4. `Match_Service.set_match` applies ordering:
-   flexibility → unit ascending; attention_span → difficulty descending;
-   stress → easy/hard interleave. Applied in that sequence when combined.
+4. `Match_Service.set_match` applies ordering-only treatments, one helper
+   per diagnosis: flexibility builds same-skill blocks (min 3, lesson
+   fallback, random pool below 3) and interleaves them at levels 0-3;
+   attention_span then orders each block hardest-first and lets the N
+   hardest questions creep N positions toward the end (levels 0-3).
+   Applied in that sequence when combined; stress no longer affects order.
 
 ## Question processing (`services/question_processing/`)
 
@@ -108,15 +116,12 @@ Derived fields:
 | Field | How |
 |---|---|
 | vocabulary_richness | type–token ratio, EN/Arabic tokenizers |
-| language_challenge | negation/exception/hedge word lists (or source flag) |
-| num_unknowns | distinct single-letter variables in solution text |
-| num_variables | science-entity count from question text via `scibert_ner` (when source lacks `Variables_Count`) |
-| num_operations | max(distinct math symbols, vocab-disjoint step count) |
-| question_length / sentences / clauses | word/punctuation counts (fallbacks if absent) |
-| cognitive_load_index | z(var_count)+z(unknowns), min-max to 1–5 int |
-| cognitive_load | same value as float; the WM treatment constraint target |
+| language_challenge | negation/exception/hedge word lists plus curriculum vocabulary |
+| variables_count / logical_steps | DB-backed question diagnostics |
+| question_length / sentences / clauses | word/punctuation counts from question text |
+| cognitive_load_index | z(variables_count) + Bloom ordinal, min-max to 1–5 int |
 | language_level / reasoning_level | composite z-scores quartiled Q1–Q4 (**relative** to corpus — recomputed on every batch insert) |
-| p_s / p_g / p_t | collective z-score over 8 features; p_s = scaled×0.1, p_g = inverted×0.3, p_t fixed 0.017 |
+| p_s / p_g / p_t | collective z-score over question_length, variables_count, vocabulary_richness and logical_steps; p_s = scaled×0.1, p_g = inverted×0.3, p_t fixed 0.017 |
 
 ### SciBERT science-entity NER (`scibert_ner.py`)
 
@@ -131,7 +136,6 @@ Tests run with `USE_SCIBERT_NER=0`.
 
 `sprintlab` logger hierarchy → `logs/sprintlab_log.txt`
 (RotatingFileHandler 5 MB × 3). Format:
-`timestamp | LEVEL | service | message`. Construction, mediator requests,
-subscriptions, bandit runs, prior updates and treatment writes are all
-instrumented. WARNING lines ("query matched nothing", "no candidate
+`timestamp | LEVEL | service | message`. Construction, service calls, bandit runs, prior updates and treatment writes
+are all instrumented. WARNING lines ("query matched nothing", "no candidate
 questions") historically surfaced real contract bugs — take them seriously.

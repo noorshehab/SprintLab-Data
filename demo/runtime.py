@@ -10,7 +10,7 @@ import os
 
 from server import reprocessing
 from services.Data_service import Data_Service
-from services.Diagnosis_service import Diagnosis_service
+from services.LearningAnalytics import LearningAnalytics
 from services.Treatment_service import Treatment_Service
 from services.behavioral_diagnosis.behavioral_diagnosis_engine import (
     behavioral_diagnosis_engine)
@@ -35,7 +35,7 @@ DEMO_STUDENT = 'S101'
 #generate.py S101 profile, keyed onto real CSV skill clusters
 PROFILE = {
     'name': 'Student A - low prior, high impulsivity & language gap',
-    'diagnoses': ['language', 'impulsive', 'processing_speed'],
+    'diagnoses': ['language', 'impulsiveness', 'processing_speed'],
     'priors': {
         'SC-CELL-01': 0.25,        # was KC-BIO-01
         'SC-KINEMATICS-01': 0.30,  # was KC-PHYS-01
@@ -65,17 +65,17 @@ CHECKPOINT_EVERY = 5
 def build_runtime() -> dict:
     """Construct the graph once per process (single-worker demo)."""
     data = Data_Service()
-    kt = knowledge_tracing_engine(calibration_window=CALIBRATION_WINDOW)
-    bd = behavioral_diagnosis_engine()
-    treatment = Treatment_Service()
-    diagnosis = Diagnosis_service(kt, bd, data, treatment)
-    #the response-window gate lives on the mediator as well as the engine
-    diagnosis.calibration_window = CALIBRATION_WINDOW
+    kt = knowledge_tracing_engine(data, calibration_window=CALIBRATION_WINDOW)
+    bd = behavioral_diagnosis_engine(data)
+    treatment = Treatment_Service(data)
+    selection = Question_Selection_Service(ContextualBandit(), data)
+    match_service = Match_Service(selection, data)
+    diagnosis = LearningAnalytics(
+        data, kt_engine=kt, bd_engine=bd, treatment_service=treatment,
+        selection_service=selection, match_service=match_service,
+        calibration_window=CALIBRATION_WINDOW)
 
-    selection = Question_Selection_Service(ContextualBandit())
-    match_service = Match_Service(selection, data)  # wires Q_S.mediator
-
-    _ingest_questions(data, diagnosis)
+    _ingest_questions(data)
     _scaffold_student(data, diagnosis, treatment)
 
     log.info('demo runtime ready | questions=%d student=%s',
@@ -88,15 +88,14 @@ def build_runtime() -> dict:
     }
 
 
-def _ingest_questions(data, mediator) -> int:
+def _ingest_questions(data) -> int:
     records = file_loader.load_records(QUESTION_CSV)
     if not records:
         raise RuntimeError(f'demo question CSV not found: {QUESTION_CSV}')
-    ingestion = data_ingestion_service()
-    ingestion.mediator = mediator
+    ingestion = data_ingestion_service(data)
     inserted, skipped = ingestion.populate_questions(records)
     #relative features (quartiles/BKT params/science entities) corpus-wide
-    reprocessing.reprocess_corpus(data, mediator)
+    reprocessing.reprocess_corpus(data)
     log.info('demo ingestion | inserted=%d skipped=%d', inserted, skipped)
     return inserted
 

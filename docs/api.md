@@ -6,22 +6,26 @@ FastAPI app: `server/main.py`. Run single-worker (in-memory state):
 ./.venv/Scripts/python.exe -m uvicorn server.main:app --port 8000
 ```
 
-Lifespan wires the full graph: `Data_Service` → KT/BD engines →
-`Diagnosis_service` → Treatment_Service; `Match_Service` +
-`Question_Selection_Service`; MatchStore and JobStore.
+Lifespan wires the full graph: `Data_Service` → `LearningAnalytics`
+(which constructs the KT/BD engines, Treatment_Service,
+Question_Selection_Service and Match_Service); MatchStore and JobStore.
+Services receive their dependencies directly; there is no mediator.
 
 ## Endpoints
 
 | Route | Body | Returns | Internals |
 |---|---|---|---|
-| `POST /diagnostics/run` | `{studentId, Answers:[{questionId, response, responseTimeSeconds, stressTrigger?, answerTag?}]}` | **202** `{jobId, status:"processing"}` | Background task absorbs answers via the mediator, runs KT calibrate+update, content gaps, BD diagnosis, sets/updates treatment plan. Bypasses the 10/100-response gates by design |
+| `POST /diagnostics/run` | `{studentId, Answers:[{questionId, response, responseTimeSeconds, stressTrigger?, answerTag?}]}` | **202** `{jobId, status:"processing"}` | Background task calls `LearningAnalytics.run_diagnostics`: absorbs answers, runs KT calibrate+update and content gaps, then forces BD diagnosis and sets/updates treatment rows. Explicitly bypasses the 100/10 gates |
 | `GET /diagnostics/{jobId}` | — | `{status: processing\|completed\|failed, result: {priorsWritten, treatmentPlanWritten}}` | JobStore lookup; 404 for unknown ids |
 | `POST /matches` | `{studentId}` | **201** `{matchId, questions:[{question:{...}, difficulty, unit}]}` | Creates a match record (`status:"in_progress"`), calls `Match_Service.set_match` |
 | `POST /matches/{id}/answers` | `{questionId, response, responseTimeSeconds, stressTrigger?, answerTag?}` | 200 `{accepted:true}` | Appends to the stored match; 404 unknown match |
-| `POST /matches/{id}/complete` | — | 200 `{deltaMastery, updatedPriors, behavioralScores, updatedTreatmentPlan}` | Progress tracking: feeds accumulated answers through KT update + content gaps + BD + treatment update. See below |
+| `POST /matches/{id}/complete` | — | 200 `{deltaMastery, updatedPriors, behavioralScores, updatedTreatmentPlan}` | Progress tracking: feeds accumulated answers through KT update + content gaps + forced BD + treatment update. See below |
 | `GET /questions` | JSON body `{allQs:"True"\|"False", ids:[...]}` | 200 `{Questions:[...]}` | Whitelisted DTOs; 400 when neither filter given |
-| `POST /questions/batch` | `{Questions:[{q_id, skill_cluster_id, ...}]}` | **201** `{NumInserted}` | Inserts (duplicates skipped), then **reprocesses the corpus** and rebuilds skills |
-| `POST /students` / `GET /students/{id}` | `{studentId}` / — | created / profile+priors+plan | Thin Data_Service calls |
+| `POST /questions/batch` | `{Questions:[{q_id, question_text, question_type?, skill_cluster_id, options:[{option_id, content, is_correct?}], attrs?}]}` | **201** `{NumInserted}` | Inserts (duplicates skipped), then **reprocesses the corpus** and rebuilds skills. `q_id`, `question_text`, `skill_cluster_id` and every `option_id` are required; option IDs must be unique across the batch |
+| `POST /students` / `GET /students/{id}` | `{studentId}` / — | created / profile+priors+treatments | Thin Data_Service calls |
+| `GET /students/{id}/treatments` | — | `{treatments:[{diagnosisId, questionAttribute, queryOperator, value}]}` | Flat treatment rows from `Data_Service.get_treatments` |
+| `POST /students/{id}/treatments` | `{diagnosisId, questionAttribute, queryOperator, value}` | `{treatments:[...]}` | Inserts one treatment row and returns the updated list |
+| `PUT /students/{id}/treatments` | `{treatments:[{diagnosisId, questionAttribute, queryOperator, value}]}` | `{treatments:[...]}` | Replaces all treatment rows for the student |
 | `GET /health` | — | `{status, runtimeReady}` | |
 
 ## `/complete` result shapes
@@ -30,10 +34,10 @@ Lifespan wires the full graph: `Data_Service` → KT/BD engines →
 - `updatedPriors`: `{skill_cluster_id: prior}`
 - `behavioralScores`: one entry per BD metric —
   `{metric, value (null when NaN), diagnosed}`; metric→diagnosis-key mapping
-  lives in `server/pipelines.py::_DIAG_KEYS`
+  lives in `services/LearningAnalytics.py::_DIAG_KEYS`
 - `updatedTreatmentPlan`: constraint list
   `[{Topic, Attribute, Operator, Threshold}]` from
-  `_unwrap_treatment_plan`
+  `Question_Selection_Service._unwrap_treatments`
 
 ## Batch reprocessing contract
 

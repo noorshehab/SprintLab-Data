@@ -4,7 +4,7 @@
 
 | Variable | Default | Effect |
 |---|---|---|
-| `SPRINTLAB_LOG_LEVEL` | `INFO` | Log level for the `sprintlab` hierarchy (DEBUG shows mediator request traffic) |
+| `SPRINTLAB_LOG_LEVEL` | `INFO` | Log level for the `sprintlab` hierarchy (DEBUG shows service and repository traffic) |
 | `SPRINTLAB_LOG_CONSOLE` | unset | Set to `1` to mirror logs to stderr |
 | `EMBEDDING_FALLBACK` | `1` | `0` forces the real Qwen embedding model; default uses deterministic hash embeddings |
 | `EMBEDDING_MODEL` | `Qwen/Qwen3-Embedding-0.6B` | Embedding model id |
@@ -42,13 +42,14 @@ Log output lives at `logs/sprintlab_log.txt` (rotating, 5 MB × 3 backups).
 
 ## Phase B: PostgreSQL (the seam is ready)
 
-Implement `SqlAlchemyRepository(DataRepository)` against
+`SqlAlchemyRepository` already implements the MySQL schema. For a
+PostgreSQL backend, implement `DataRepository` against
 `services/storage/base.py`:
 
 1. Rows ↔ entities convert **inside** the repository (entities stay the
    interface currency).
 2. Nested student state → child tables or JSONB:
-   responses, priors/deltas/diagnoses histories, treatment plan.
+   responses, priors/deltas/diagnoses histories, treatment rows.
 3. `query()` translates condition dicts into WHERE clauses;
    `services/question_schema.py::resolve_attribute` gives canonical column
    names (aliases keep old callers working).

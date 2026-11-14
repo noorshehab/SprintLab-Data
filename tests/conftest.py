@@ -8,6 +8,7 @@ import numpy as np
 #never attempt a real SciBERT/model download during the suite; individual
 #tests opt back in explicitly when they exercise the semantic paths
 os.environ.setdefault('USE_SCIBERT_NER', '0')
+os.environ['STORAGE_MODE'] = 'memory'
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 

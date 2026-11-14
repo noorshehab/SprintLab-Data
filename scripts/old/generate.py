@@ -13,7 +13,7 @@ students = [
         "name": "Student A (Low Prior, High Impulsivity & Language Gap)",
         "priors": {"KC-BIO-01": 0.25, "KC-PHYS-01": 0.30, "KC-CHEM-01": 0.35},
         "content_gaps": {"KC-BIO-01": "Gap_Absence", "KC-PHYS-01": "Gap_Prior"},
-        "diagnoses": ["language", "impulsive", "processing_speed"],
+        "diagnoses": ["language", "impulsiveness", "processing_speed"],
         "deltas_history": [
             {"language": -0.35, "processing_speed": -0.25, "timestamp": "2026-08-01T10:00:00"},
             {"language": -0.20, "processing_speed": -0.15, "timestamp": "2026-08-15T10:00:00"} # 42.8% lang imp, 40% speed imp

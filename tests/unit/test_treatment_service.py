@@ -3,23 +3,52 @@ import pytest
 from services.Treatment_service import Treatment_Service
 
 
-class FakeMediator:
-    """Stands in for Diagnosis_service; handles get_student and persists
-    treatment plan writes onto the student entity like the real mediator."""
+class FakeDataService:
+    """Narrow Data_Service stand-in; persists treatment rows on the student."""
 
     def __init__(self, student):
         self.student = student
-        self.requests = []
 
-    def request(self, request):
-        self.requests.append(request)
-        if request.get('type') == 'get_student':
-            return self.student
-        if request.get('type') == 'update_treatment_plan':
-            self.student.update_treatment_plan(
-                request['timestamp'], request['treatment_name'], request['parameters'])
-            return None
-        return None
+    def get_student(self, student_id):
+        return self.student
+
+    def get_diagnoses(self, student_id):
+        return self.student.get_diagnoses() if self.student else []
+
+    def get_content_gaps(self, student_id):
+        return self.student.get_content_gaps() if self.student else {}
+
+    def get_treatments(self, student_id):
+        return self.student.get_treatments() if self.student else []
+
+    def clear_treatments(self, student_id):
+        if self.student:
+            self.student.clear_treatments()
+
+    def create_treatment(self, student_id, diagnosis_id, question_attribute,
+                         query_operator, value):
+        if self.student:
+            self.student.upsert_treatment(
+                diagnosis_id, question_attribute, query_operator, value)
+
+    def get_diagnoses_history(self, student_id, window=2):
+        if not self.student:
+            return []
+        deltas = self.student.get_deltas()
+        history = self.student.get_diagnoses_history()
+        keys = list(history.keys())[-window:]
+        return [
+            {'timestamp': k, 'diagnoses': list(history[k]),
+             'deltas': dict(deltas.get(k, {}))}
+            for k in keys
+        ]
+
+    def get_priors_history(self, student_id, window=2):
+        if not self.student:
+            return {}
+        history = self.student.get_priors_history()
+        keys = list(history.keys())[-window:]
+        return {k: dict(history[k]) for k in keys}
 
 
 @pytest.fixture
@@ -41,44 +70,51 @@ def make_student():
     return _make
 
 
+def _find(rows, diagnosis_id, attribute):
+    return next(
+        row for row in rows
+        if row['diagnosis_id'] == diagnosis_id
+        and row['question_attribute'] == attribute
+    )
+
+
 def test_set_treatment_plan_maps_diagnoses_and_gaps(make_student):
     s = make_student(
-        diagnoses=['language', 'impulsive'],  # impulsive has no mapping
+        diagnoses=['working_memory', 'impulsiveness', 'flexibility'],  # impulsiveness has no mapping
         content_gaps={'KC-BIO-01': 'Gap_Absence'},
     )
-    svc = Treatment_Service(FakeMediator(s))
+    svc = Treatment_Service(FakeDataService(s))
     plan = svc.set_treatment_plan('S1')
 
-    assert 'language' in plan['general']
-    assert 'impulsive' not in plan['general']
-    assert plan['specific']['KC-BIO-01']['bloom_taxonomy_level'] == ['Remember', 'Understand']
-    # plan persisted to the student entity
-    stored = s.get_treatment_plan()['treatment_plan']
-    assert stored[1] == plan
+    assert any(row['diagnosis_id'] == 'working_memory' for row in plan)
+    # ordering-only treatments are stored as rows too
+    assert _find(plan, 'flexibility', 'interleave')['value'] == 0
+    assert not any(row['diagnosis_id'] == 'impulsiveness' for row in plan)
+    assert _find(plan, 'KC-BIO-01', 'bloom_taxonomy_level')['value'] == [
+        'Remember', 'Understand']
+    assert s.get_treatments() == plan
 
 
 def test_set_treatment_plan_empty_for_unknown_student(make_student):
-    svc = Treatment_Service(FakeMediator(None))
-    assert svc.set_treatment_plan('NOPE') == {}
+    svc = Treatment_Service(FakeDataService(None))
+    assert svc.set_treatment_plan('NOPE') == []
 
 
-def test_update_scales_numeric_params_by_delta_improvement(make_student):
-    # language delta improved 50%: -0.4 -> -0.2 => factor 1.5
+def test_update_processing_speed_escalates_time_and_steps(make_student):
+    # processing_speed delta improved 50%: 3.0 -> 1.5 => raise both ceilings
     s = make_student(
-        diagnoses=['language'],
+        diagnoses=['processing_speed'],
         deltas={
-            't1': {'language': -0.40},
-            't2': {'language': -0.20},
+            't1': {'processing_speed': 3.0},
+            't2': {'processing_speed': 1.5},
         },
     )
-    svc = Treatment_Service(FakeMediator(s))
-    base = svc.set_treatment_plan('S1')
+    svc = Treatment_Service(FakeDataService(s))
+    svc.set_treatment_plan('S1')
     updated = svc.update_treatment_plan('S1')
 
-    # numeric params scale by improvement pct; strings don't
-    assert updated['general']['language']['Operator'] == base['general']['language']['Operator']
-    # language_level escalates one quartile per >=10% improvement
-    assert updated['general']['language']['language_level'] == 'Q4'
+    assert _find(updated, 'processing_speed', 'theoretical_time')['value'] == 180 + 180
+    assert _find(updated, 'processing_speed', 'logical_steps')['value'] == 2 + 6
 
 
 def test_update_working_memory_escalates_cognitive_load(make_student):
@@ -90,29 +126,11 @@ def test_update_working_memory_escalates_cognitive_load(make_student):
             't2': {'working_memory': -0.25},
         },
     )
-    svc = Treatment_Service(FakeMediator(s))
+    svc = Treatment_Service(FakeDataService(s))
     svc.set_treatment_plan('S1')
     updated = svc.update_treatment_plan('S1')
 
-    assert updated['general']['working_memory']['cognitive_load'] == 4
-
-
-def test_update_time_management_adds_time_and_steps(make_student):
-    # time_management_ratio 3.0 -> 1.5 is 50% improvement
-    s = make_student(
-        diagnoses=['time_management'],
-        deltas={
-            't1': {'time_management_ratio': 3.0},
-            't2': {'time_management_ratio': 1.5},
-        },
-    )
-    svc = Treatment_Service(FakeMediator(s))
-    svc.set_treatment_plan('S1')
-    updated = svc.update_treatment_plan('S1')
-
-    tm = updated['general']['time_management']
-    assert tm['time_allowed'] == 180 + 180  # >=40% improvement adds +180s
-    assert tm['logical_steps'] == 2 + 6
+    assert _find(updated, 'working_memory', 'cognitive_load')['value'] == 4
 
 
 def test_update_specific_gap_scaled_by_prior_improvement(make_student):
@@ -125,19 +143,68 @@ def test_update_specific_gap_scaled_by_prior_improvement(make_student):
             't2': {'KC-BIO-01': 1.0},
         },
     )
-    svc = Treatment_Service(FakeMediator(s))
+    svc = Treatment_Service(FakeDataService(s))
     svc.set_treatment_plan('S1')
     updated = svc.update_treatment_plan('S1')
 
-    gap = updated['specific']['KC-BIO-01']
-    # bloom list and operator are non-numeric so unchanged
-    assert gap['bloom_taxonomy_level'] == ['Remember', 'Understand']
+    gap = _find(updated, 'KC-BIO-01', 'bloom_taxonomy_level')
+    assert gap['value'] == ['Remember', 'Understand']
 
 
 def test_no_history_leaves_params_unscaled(make_student):
-    s = make_student(diagnoses=['language'])
-    svc = Treatment_Service(FakeMediator(s))
+    s = make_student(diagnoses=['working_memory'])
+    svc = Treatment_Service(FakeDataService(s))
     base = svc.set_treatment_plan('S1')
     updated = svc.update_treatment_plan('S1')
 
-    assert updated['general']['language'] == base['general']['language']
+    assert updated == base
+
+
+def test_update_flexibility_escalates_interleave_level(make_student):
+    # flexibility delta -0.5 -> -0.25 is 50% improvement -> level 3
+    s = make_student(
+        diagnoses=['flexibility'],
+        deltas={
+            't1': {'flexibility': -0.50},
+            't2': {'flexibility': -0.25},
+        },
+    )
+    svc = Treatment_Service(FakeDataService(s))
+    svc.set_treatment_plan('S1')
+    updated = svc.update_treatment_plan('S1')
+
+    assert _find(updated, 'flexibility', 'interleave')['value'] == 3
+
+
+def test_update_attention_span_escalates_creep_level(make_student):
+    # attention delta -0.5 -> -0.25 is 50% improvement -> level 3
+    s = make_student(
+        diagnoses=['attention_span'],
+        deltas={
+            't1': {'attention': -0.50},
+            't2': {'attention': -0.25},
+        },
+    )
+    svc = Treatment_Service(FakeDataService(s))
+    svc.set_treatment_plan('S1')
+    updated = svc.update_treatment_plan('S1')
+
+    assert _find(updated, 'attention_span', 'interleave_difficult')['value'] == 3
+
+
+def test_update_ordering_levels_do_not_go_down(make_student):
+    # positive (worse) delta would scale numeric params up only if metrics improve;
+    # levels must not fall even with a negative pct
+    s = make_student(
+        diagnoses=['flexibility', 'attention_span'],
+        deltas={
+            't1': {'flexibility': -0.50, 'attention': -0.50},
+            't2': {'flexibility': -0.25, 'attention': -0.25},
+        },
+    )
+    svc = Treatment_Service(FakeDataService(s))
+    svc.set_treatment_plan('S1')
+    updated = svc.update_treatment_plan('S1')
+
+    assert _find(updated, 'flexibility', 'interleave')['value'] >= 3
+    assert _find(updated, 'attention_span', 'interleave_difficult')['value'] >= 3

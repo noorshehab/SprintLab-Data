@@ -3,7 +3,7 @@ import json
 import os
 from typing import Any
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker, Session
 from dotenv import load_dotenv
 
@@ -13,7 +13,6 @@ from services.Entities import (
     Student,
     PreHint,
     PostHint,
-    PlayHint,
     Unit,
     Lesson,
     LearningObjective,
@@ -37,6 +36,10 @@ class SqlAlchemyRepository(DataRepository):
         self.engine = create_engine(
             f"mysql+pymysql://{user}:{password}@{host}:{port}/{db_name}",
             pool_pre_ping=True,
+            connect_args={
+                "charset": "utf8mb4",
+                "collation": "utf8mb4_0900_ai_ci",
+            },
         )
         self.SessionLocal = sessionmaker(bind=self.engine, expire_on_commit=False)
         self.query_builder = QueryBuilder()
@@ -67,7 +70,8 @@ class SqlAlchemyRepository(DataRepository):
             distractor_impulsive=bool(row["DistractorImpulsive"]),
         )
 
-    def _question_from_row(self, row, options: list[Option], skill: SkillCluster | None) -> Question:
+    def _question_from_row(self, row, options: list[Option], skill: SkillCluster | None,
+                           prerequisites: list[str] | None = None) -> Question:
         attrs = QuestionAttributes(
             difficulty_level=float(row["DifficultyLevel"] or 0.0),
             bloom_taxonomy_level=row["BloomTax"],
@@ -76,7 +80,11 @@ class SqlAlchemyRepository(DataRepository):
             variables_count=int(row["VariablesCount"] or 0),
             logical_steps=int(row["LogicalSteps"] or 0),
             language_challenge_type=row["LanguageChallengeType"],
-            language_challenging=1 if row["LanguageChallengeType"] else 0,
+            language_challenging=(
+                1 if row["LanguageChallenging"] else 0
+            ) if row.get("LanguageChallenging") is not None else (
+                1 if row["LanguageChallengeType"] else 0
+            ),
             trick_question=bool(row["TrickQuestion"]),
             visual_dependency=bool(row["VisualDependancy"]),
             real_world_context=bool(row["RealWorldContext"]),
@@ -88,6 +96,7 @@ class SqlAlchemyRepository(DataRepository):
             p_t=float(row["p_t"] or 0.0),
             p_s=float(row["p_s"] or 0.0),
         )
+        attrs.prerequisite_concept_ids = list(prerequisites or [])
         return Question(
             q_id=row["QuestionID"],
             question_type=row["QuestionType"],
@@ -114,6 +123,14 @@ class SqlAlchemyRepository(DataRepository):
                     self._option_from_row(opt_row)
                 )
 
+        prerequisites_by_q: dict[str, list[str]] = {qid: [] for qid in q_ids}
+        if q_ids:
+            prereq_sql, prereq_params = self.query_builder.build_get_prerequisites(q_ids)
+            for prereq_row in session.execute(prereq_sql, prereq_params).mappings().all():
+                prerequisites_by_q.setdefault(prereq_row["QuestionID"], []).append(
+                    prereq_row["SkillClusterID"]
+                )
+
         skills: dict[str, SkillCluster] = {}
         if skill_ids:
             skill_sql, skill_params = self.query_builder.build_get_skills_by_ids(skill_ids)
@@ -134,6 +151,7 @@ class SqlAlchemyRepository(DataRepository):
                 row,
                 options_by_q.get(row["QuestionID"], []),
                 skills.get(row["SkillClusterID"]),
+                prerequisites_by_q.get(row["QuestionID"], []),
             )
             for row in rows
         ]
@@ -270,7 +288,14 @@ class SqlAlchemyRepository(DataRepository):
         q = Question(**kwargs)
         if not q.q_id:
             return
+        if not q.skill_cluster_id:
+            raise ValueError('skill_cluster_id is required to insert a question')
         options = q.options or []
+        option_ids = [opt.option_id for opt in options]
+        if any(not option_id for option_id in option_ids):
+            raise ValueError('every option must have a non-empty option_id')
+        if len(option_ids) != len(set(option_ids)):
+            raise ValueError(f'option_id values must be unique for question {q.q_id!r}')
         attrs = q.attrs
 
         with self._get_session() as session:
@@ -280,12 +305,27 @@ class SqlAlchemyRepository(DataRepository):
             if existing:
                 return
 
+            for option_id in option_ids:
+                owner = session.execute(
+                    text('SELECT QuestionID FROM Options WHERE OptionID = :option_id'),
+                    {'option_id': option_id},
+                ).scalar()
+                if owner is not None and owner != q.q_id:
+                    raise ValueError(
+                        f'option_id {option_id!r} already belongs to question {owner!r}'
+                    )
+
             sql, params = self.query_builder.build_insert_question_content(q)
             session.execute(sql, params)
 
             for opt in options:
                 opt_sql, opt_params = self.query_builder.build_insert_option(q.q_id, opt)
                 session.execute(opt_sql, opt_params)
+
+            for prereq_id in getattr(attrs, 'prerequisite_concept_ids', []) or []:
+                prereq_sql, prereq_params = self.query_builder.build_insert_prerequisite(
+                    q.q_id, prereq_id)
+                session.execute(prereq_sql, prereq_params)
 
             attr_dict = {}
             if attrs is not None:
@@ -295,7 +335,7 @@ class SqlAlchemyRepository(DataRepository):
                     attr_dict = {
                         "difficulty_level": attrs.difficulty_level,
                         "bloom_taxonomy_level": attrs.bloom_taxonomy_level,
-                        "theoretical_solving_time": attrs.theoretical_solving_time,
+                        "theoretical_solving_time": attrs.theoretical_time,
                         "variables_count": attrs.variables_count,
                         "logical_steps": attrs.logical_steps,
                         "trick_question": attrs.trick_question,
@@ -303,6 +343,7 @@ class SqlAlchemyRepository(DataRepository):
                         "real_world_context": attrs.real_world_context,
                         "multi_concept_flag": attrs.multi_concept_flag,
                         "cognitive_load_index": attrs.cognitive_load_index,
+                        "language_challenging": attrs.language_challenging,
                         "language_challenge_type": attrs.language_challenge_type,
                         "language_level": attrs.language_level,
                         "reasoning_level": attrs.reasoning_level,
@@ -335,7 +376,40 @@ class SqlAlchemyRepository(DataRepository):
             return self._hydrate_questions(session, rows)
 
     def update_question_attributes(self, q_id: str, attributes: dict[str, Any]) -> None:
-        queries = self.query_builder.build_update_question_diagnostics_scd2(q_id, attributes)
+        stored = self.get_question(q_id)
+        question = stored[0] if stored else None
+        current = {}
+        if question is not None:
+            attrs = question.attrs
+            current = {
+                "bloom_taxonomy_level": attrs.bloom_taxonomy_level,
+                "theoretical_solving_time": attrs.theoretical_time,
+                "variables_count": attrs.variables_count,
+                "logical_steps": attrs.logical_steps,
+                "trick_question": attrs.trick_question,
+                "visual_dependency": attrs.visual_dependency,
+                "real_world_context": attrs.real_world_context,
+                "multi_concept_flag": attrs.multi_concept_flag,
+                "cognitive_load_index": attrs.cognitive_load_index,
+                "language_challenging": attrs.language_challenging,
+                "language_challenge_type": attrs.language_challenge_type,
+                "reasoning_level": attrs.reasoning_level,
+                "language_level": attrs.language_level,
+                "difficulty_level": attrs.difficulty_level,
+                "p_g": attrs.p_g,
+                "p_t": attrs.p_t,
+                "p_s": attrs.p_s,
+            }
+        merged = {**current, **attributes}
+        if 'theoretical_time' in attributes:
+            merged['theoretical_solving_time'] = attributes['theoretical_time']
+            merged.pop('theoretical_time', None)
+        elif 'time_allowed' in attributes:
+            merged['theoretical_solving_time'] = attributes['time_allowed']
+            merged.pop('theoretical_time', None)
+        elif 'theoretical_solving_time' in attributes:
+            merged.pop('theoretical_time', None)
+        queries = self.query_builder.build_update_question_diagnostics_scd2(q_id, merged)
         with self._get_session() as session:
             for sql, params in queries:
                 session.execute(sql, params)
@@ -491,6 +565,19 @@ class SqlAlchemyRepository(DataRepository):
         with self._get_session() as session:
             return int(session.execute(sql, params).scalar() or 0)
 
+    def get_last_diagnosis_timestamp(self, student_id: str) -> str | None:
+        sql, params = self.query_builder.build_get_last_diagnosis_timestamp(student_id)
+        with self._get_session() as session:
+            value = session.execute(sql, params).scalar()
+        if value is None:
+            return None
+        return value.isoformat() if hasattr(value, "isoformat") else str(value)
+
+    def count_responses_since(self, student_id: str, timestamp: str) -> int:
+        sql, params = self.query_builder.build_count_responses_since(student_id, timestamp)
+        with self._get_session() as session:
+            return int(session.execute(sql, params).scalar() or 0)
+
     def add_diagnosis(
         self,
         student_id: str,
@@ -552,73 +639,55 @@ class SqlAlchemyRepository(DataRepository):
                 if row["ContentGap"] and row["ContentGapType"]
             }
 
-    def update_treatment_plan(
-        self,
-        student_id: str,
-        timestamp: str,
-        treatment_name: str,
-        parameters: dict[str, Any],
-    ) -> None:
-        if treatment_name == "treatment_plan":
-            self.replace_treatment_plan(student_id, timestamp, parameters)
-            return
-        op = parameters.get("Operator", "==") if isinstance(parameters, dict) else "=="
+    def create_treatment(self, student_id: str, diagnosis_id: str,
+                         question_attribute: str, query_operator: str,
+                         value: Any) -> None:
+        sql, params = self.query_builder.build_upsert_treatment(
+            student_id=student_id,
+            diagnosis_id=diagnosis_id,
+            question_attribute=question_attribute,
+            value=value,
+            query_operator=query_operator,
+        )
         with self._get_session() as session:
-            for attr, val in parameters.items():
-                if attr == "Operator":
-                    continue
-                sql, params = self.query_builder.build_update_treatment_plan(
+            session.execute(sql, params)
+            session.commit()
+
+    def get_treatments(self, student_id: str) -> list[dict[str, Any]]:
+        sql, params = self.query_builder.build_get_treatments(student_id)
+        with self._get_session() as session:
+            rows = session.execute(sql, params).mappings().all()
+        return [
+            {
+                'diagnosis_id': row['DiagnosisID'],
+                'question_attribute': row['QuestionAttribute'],
+                'query_operator': row['QueryOperator'],
+                'value': self._decode_value(row['Value']),
+            }
+            for row in rows
+        ]
+
+    def replace_treatments(self, student_id: str,
+                           treatments: list[dict[str, Any]]) -> None:
+        with self._get_session() as session:
+            del_sql, del_params = self.query_builder.build_clear_treatments(student_id)
+            session.execute(del_sql, del_params)
+            for row in treatments:
+                sql, params = self.query_builder.build_upsert_treatment(
                     student_id=student_id,
-                    diagnosis_id=treatment_name,
-                    question_attribute=attr,
-                    value=json.dumps(val),
-                    query_operator=op,
+                    diagnosis_id=row['diagnosis_id'],
+                    question_attribute=row['question_attribute'],
+                    value=row.get('value'),
+                    query_operator=row.get('query_operator', '='),
                 )
                 session.execute(sql, params)
             session.commit()
 
-    def replace_treatment_plan(self, student_id: str, timestamp: str,
-                               treatment_plan: dict) -> None:
+    def clear_treatments(self, student_id: str) -> None:
+        sql, params = self.query_builder.build_clear_treatments(student_id)
         with self._get_session() as session:
-            del_sql, del_params = self.query_builder.build_delete_treatment_plan(student_id)
-            session.execute(del_sql, del_params)
-            for topic in ("general", "specific"):
-                for diagnosis_id, conditions in (treatment_plan.get(topic) or {}).items():
-                    if not isinstance(conditions, dict):
-                        continue
-                    op = conditions.get("Operator", "==")
-                    for attr, value in conditions.items():
-                        if attr == "Operator":
-                            continue
-                        sql, params = self.query_builder.build_update_treatment_plan(
-                            student_id=student_id,
-                            diagnosis_id=diagnosis_id,
-                            question_attribute=attr,
-                            value=json.dumps(value),
-                            query_operator=op,
-                        )
-                        session.execute(sql, params)
+            session.execute(sql, params)
             session.commit()
-
-    def get_treatment(self, student_id: str) -> list[dict[str, Any]]:
-        sql, params = self.query_builder.build_get_treatment(student_id)
-        with self._get_session() as session:
-            rows = session.execute(sql, params).mappings().all()
-            return [dict(row) for row in rows]
-
-    def get_treatment_plan(self, student_id: str) -> dict | None:
-        rows = self.get_treatment(student_id)
-        if not rows:
-            return None
-        diagnoses = set(self.get_diagnoses(student_id))
-        plan = {"general": {}, "specific": {}}
-        for row in rows:
-            topic = "general" if row["DiagnosisID"] in diagnoses else "specific"
-            diagnosis_id = row["DiagnosisID"]
-            clause = plan[topic].setdefault(diagnosis_id, {})
-            clause[row["QuestionAttribute"]] = self._decode_value(row["Value"])
-            clause["Operator"] = row["QueryOperator"]
-        return plan
 
     def create_match(self, match_id: str, match_type: str,
                      num_participants: int = 1) -> None:
@@ -653,16 +722,6 @@ class SqlAlchemyRepository(DataRepository):
         with self._get_session() as session:
             return session.execute(stmt).scalars().first()
 
-    def get_pre_hints_by_topic(self, topic: str) -> list[PreHint]:
-        stmt = self.query_builder.build_get_pre_hints_by_topic(topic)
-        with self._get_session() as session:
-            return list(session.execute(stmt).scalars().all())
-
-    def get_pre_hints_by_content_gap_type(self, topic: str, content_gap_type: str) -> list[PreHint]:
-        stmt = self.query_builder.build_get_pre_hints_by_content_gap_type(topic, content_gap_type)
-        with self._get_session() as session:
-            return list(session.execute(stmt).scalars().all())
-
     def get_pre_hints_by_diagnosis(self, diagnosis: str) -> list[PreHint]:
         stmt = self.query_builder.build_get_pre_hints_by_diagnosis(diagnosis)
         with self._get_session() as session:
@@ -672,6 +731,24 @@ class SqlAlchemyRepository(DataRepository):
         stmt = self.query_builder.build_list_pre_hints()
         with self._get_session() as session:
             return list(session.execute(stmt).scalars().all())
+
+    #--- diagnostic thresholds ------------------------------------------
+    def get_diagnostic_thresholds(self) -> dict[str, dict[str, Any]]:
+        sql = self.query_builder.build_get_diagnostic_thresholds()
+        with self._get_session() as session:
+            rows = session.execute(sql).mappings().all()
+        return {
+            row['DiagnosisID']: {
+                'diagnosis_id': row['DiagnosisID'],
+                'diagnosis_name': row['DiagnosisName'],
+                'mean': row['Mean'],
+                'std': row['Std'],
+                'sample_size': row['SampleSize'],
+                'threshold': row['Threshold'],
+                'test_type': row['TestType'],
+            }
+            for row in rows
+        }
 
     def add_post_hint(self, post_hint: PostHint) -> None:
         with self._get_session() as session:
@@ -690,25 +767,5 @@ class SqlAlchemyRepository(DataRepository):
 
     def list_post_hints(self) -> list[PostHint]:
         stmt = self.query_builder.build_list_post_hints()
-        with self._get_session() as session:
-            return list(session.execute(stmt).scalars().all())
-
-    def add_play_hint(self, play_hint: PlayHint) -> None:
-        with self._get_session() as session:
-            session.add(play_hint)
-            session.commit()
-
-    def get_play_hint(self, hint_id: str) -> PlayHint | None:
-        stmt = self.query_builder.build_get_play_hint(hint_id)
-        with self._get_session() as session:
-            return session.execute(stmt).scalars().first()
-
-    def get_play_hints_by_question(self, q_id: str) -> list[PlayHint]:
-        stmt = self.query_builder.build_get_play_hints_by_question(q_id)
-        with self._get_session() as session:
-            return list(session.execute(stmt).scalars().all())
-
-    def list_play_hints(self) -> list[PlayHint]:
-        stmt = self.query_builder.build_list_play_hints()
         with self._get_session() as session:
             return list(session.execute(stmt).scalars().all())

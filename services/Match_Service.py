@@ -6,16 +6,16 @@ from services.log_setup import get_logger
 from services.Data_service import Data_Service
 from services.question_bandit.Question_Selection_service import Question_Selection_Service
 from services.question_bandit.context import build_question_context
-from services.Interfaces import Mediator,Subscriber
+from services.Interfaces import Subscriber
+from services.treatment_schema import INTERLEAVE_ATTRIBUTE, ATTENTION_CREEP_ATTRIBUTE
 
 log=get_logger('Match_Service')
 
-class Match_Service(Mediator,Subscriber):
+class Match_Service(Subscriber):
     def __init__(self,Q_S:Question_Selection_Service,D_S:Data_Service)->None:
         self.Q_S=Q_S
         self.D_S=D_S
-        self.Q_S.set_mediator(self)
-        log.info("constructed Match_Service | selection=%s data=%s (wired Q_S.mediator=self)",
+        log.info("constructed Match_Service | selection=%s data=%s",
                  type(Q_S).__name__,type(D_S).__name__)
 
     def update(self, event:str, event_data:dict)->None:
@@ -56,232 +56,169 @@ class Match_Service(Mediator,Subscriber):
         log.info("bandit update | student_id=%s questions=%d rewards_absorbed=%d",
                  sid,len(q_contexts),len(rewards))
 
-    def request(self,request:dict)->None:
-    #theres a switch case that directs control flow to a bunch of functions
-        rtype=request.get('type','none')
-        if rtype=='get_student':
-            return self.D_S.get_student(request.get('student_id'))
-        if rtype=='get_priors':
-            return self.D_S.get_priors(request.get('student_id'))
-        if rtype=='get_priors_history':
-            return self.D_S.get_priors_history(request.get('student_id'), request.get('window', 2))
-        if rtype=='get_treatment_plan':
-            return self.D_S.get_treatment_plan(request.get('student_id'))
-        if rtype=='get_diagnoses':
-            return self.D_S.get_diagnoses(request.get('student_id'))
-        if rtype=='get_content_gaps':
-            return self.D_S.get_content_gaps(request.get('student_id'))
-        #query request
-        if rtype=='query':
-            result=self.D_S.query(request.get('parameters'))
-            log.debug("query | %d condition(s) -> %d match(es)",
-                      len(request.get('parameters') or []),len(result or {}))
-            return result
-        if rtype=='get_question':
-            return self.D_S.get_question(request.get('question_id'))
-        log.warning("request with unknown type '%s' dropped | request=%s",rtype,request)
-        return
-
-    #add the music selection,prehint selection and posthint selection
-    def set_match(self,student_id:str)->list:
+    def set_match(self,student_id:str)->tuple[list, list, list]:
         ideal_set=self.Q_S.get_optimal_set(student_id)
         student=self.D_S.get_student(student_id)
         if not student:
-            return [], [], {}, {}, '', {}
+            return [], [], []
         diagnoses=self.D_S.get_diagnoses(student_id)
+
+        pre_hints=[]
+        seen_hints=set()
+        for diagnosis_id in diagnoses:
+            for hint in self.D_S.get_pre_hints_by_diagnosis(diagnosis_id):
+                if hint.hint_id not in seen_hints:
+                    seen_hints.add(hint.hint_id)
+                    pre_hints.append(hint)
 
         #fetch all selected questions at once
         q_objs=self.D_S.get_question(ideal_set['q_id'].tolist())
         questions=[]
         for q in q_objs:
             if q:
-                questions.append({'q':q,'difficulty':q.get_atts()['difficulty_level'],'unit':q.get_unit()})
+                questions.append({'q':q,'difficulty':q.get_atts()['difficulty_level'],
+                                  'unit':q.get_unit(),
+                                  'skill_cluster_id':getattr(q,'skill_cluster_id',None),
+                                  'lesson_id':getattr(q,'lesson_id',None)})
 
-        #bundle hint sets for the match
-        pre_hints=self.set_pre_hints(student_id, questions)
-        post_hints=self.set_post_hints(questions)
-        play_hints=self.set_play_hints(questions)
 
-        #music selections for the match
-        general_music, question_music=self.set_music(student_id, questions)
-
-        #diagnosis-driven serving order: flexibility -> unit grouping,
-        #attention_span -> hard-first, stress -> easy/hard interleaved
+        #diagnosis-driven serving order, one helper per treatment:
+        #flexibility blocks/interleaves the pool, then attention_span
+        #re-orders within blocks (flexibility stays second-to-last) or the full pool
+        treatments=self.D_S.get_treatments(student_id)
+        
         order_applied:str='none'
-        if 'flexibility' in diagnoses:
-            questions.sort(key=lambda x: x['unit'])
-            order_applied='flexibility:unit_asc'
-        if 'attention_span' in diagnoses:
-            questions.sort(key=lambda x: x['difficulty'], reverse=True)
-            order_applied='attention_span:difficulty_desc'
-        if 'stress' in diagnoses:
-            questions.sort(key=lambda x: x['difficulty'])
-            mid=len(questions)//2
-            easy,hard=questions[:mid],questions[mid:]
-            arranged=[]
-            for e,h in zip(easy,hard): arranged.extend([e,h])
-            arranged.extend(hard[len(easy):])
-            questions=arranged
-            order_applied='stress:interleaved'
+        if self._get_treatment_value(treatments, 'flexibility', INTERLEAVE_ATTRIBUTE) is not None:
+            questions, blocks = self._treat_flexibility(questions, treatments)
+            order_applied=f'flexibility:level_{self._get_treatment_value(treatments, "flexibility", INTERLEAVE_ATTRIBUTE, 0)}'
+            if self._get_treatment_value(treatments, 'attention_span', ATTENTION_CREEP_ATTRIBUTE) is not None:
+                questions = self._treat_attention_span(questions, treatments, blocks)
+                order_applied += f' + attention_span:creep_{self._get_treatment_value(treatments, "attention_span", ATTENTION_CREEP_ATTRIBUTE, 0)}'
+        elif self._get_treatment_value(treatments, 'attention_span', ATTENTION_CREEP_ATTRIBUTE) is not None:
+            questions = self._treat_attention_span(questions, treatments)
+            order_applied=f'attention_span:creep_{self._get_treatment_value(treatments, "attention_span", ATTENTION_CREEP_ATTRIBUTE, 0)}'
 
         log.info("set_match | student_id=%s candidates=%d returned=%d diagnoses=%s order=%s",
                  student_id,len(ideal_set),len(questions),diagnoses,order_applied)
-        return questions, pre_hints, post_hints, play_hints, general_music, question_music
+        return questions, pre_hints, []
 
-    def set_pre_hints(self, student_id: str, questions: list) -> list:
-        """Bundle pre-hints for a student based on diagnoses and content gaps.
+    #--- per-treatment implementation helpers ------------------------------
+    def _get_treatment_value(self, treatments, diagnosis_id, attribute, default=None):
+        for row in treatments or []:
+            if str(row.get('diagnosis_id')) == diagnosis_id and row.get('question_attribute') == attribute:
+                return row.get('value')
+        return default
 
-        Returns a list of pre-hint dicts for the match.
+    #--- order treatments ------------------------------
+    #add the prehint 
+    def _treat_flexibility(self, questions, treatments):
+        """Block practice: group questions into same-skill (or same-lesson)
+        blocks, then interleave as the interleave level escalates."""
+        level = self._get_treatment_value(treatments, 'flexibility', INTERLEAVE_ATTRIBUTE, 0)
+        try:
+            level = int(level or 0)
+        except (TypeError, ValueError):
+            level = 0
+        blocks, random_pool = self._build_flexibility_blocks(questions)
+        if not blocks:
+            return list(questions), []
+        return self._interleave_blocks(blocks, random_pool, level), blocks
+
+    def _build_flexibility_blocks(self, questions):
+        """Skill cluster blocks of 3-10, lesson fallback for small clusters.
+
+        Returns (blocks, random_pool); blocks are ordered by first
+        appearance in the input order, questions within a block keep input order.
         """
-        student = self.D_S.get_student(student_id)
-        if not student:
-            return []
+        def key(item, field):
+            return getattr(item.get('q'), field, None) if item.get('q') else item.get(field)
 
-        diagnoses = self.D_S.get_diagnoses(student_id)
-        content_gaps = self.D_S.get_content_gaps(student_id)
-        pre_hints = []
+        order = {id(item): i for i, item in enumerate(questions)}
+        remaining = list(questions)
+        blocks = []
 
-        for diagnosis in diagnoses:
-            hints = self.D_S.get_pre_hints_by_diagnosis(diagnosis)
-            for h in hints:
-                pre_hints.append({
-                    'hint_id': h.id,
-                    'hint_text': h.text,
-                    'diagnosis': h.diagnosis,
-                    'hint_type': 'behavioral',
-                })
+        def harvest(field):
+            nonlocal remaining
+            groups = {}
+            for item in remaining:
+                value = key(item, field)
+                if value is None:
+                    continue
+                groups.setdefault(str(value), []).append(item)
+            taken = []
+            for value, items in groups.items():
+                if len(items) >= 3:
+                    blocks.append(items)
+                    taken.extend(items)
+            taken_ids = {id(item) for item in taken}
+            remaining = [item for item in remaining if id(item) not in taken_ids]
 
-        for skill_id, gap_type in content_gaps.items():
-            hints = self.D_S.get_pre_hints_by_content_gap_type(skill_id, gap_type)
-            for h in hints:
-                pre_hints.append({
-                    'hint_id': h.id,
-                    'hint_text': h.text,
-                    'topic': h.topic,
-                    'content_gap_type': h.content_gap_type,
-                    'hint_type': 'content_gap',
-                })
+        harvest('skill_cluster_id')
+        harvest('lesson_id')
+        blocks.sort(key=lambda block: min(order[id(item)] for item in block))
+        return blocks, remaining
 
-        log.info("set_pre_hints | student_id=%s diagnoses=%s gaps=%d hints=%d",
-                 student_id, diagnoses, len(content_gaps), len(pre_hints))
-        return pre_hints
+    def _interleave_blocks(self, blocks, random_pool, level):
+        """level 0: blocks in order, random pool last.
+        level 1/2: 1/2 random questions between blocks.
+        level 3+: round-robin across blocks (full interleaving)."""
+        random_pool = list(random_pool)
+        blocks = [list(block) for block in blocks]
+        if level <= 0:
+            out = [item for block in blocks for item in block]
+            out.extend(random_pool)
+            return out
+        if level < 3:
+            separators = level * (len(blocks) - 1)
+            take = []
+            while len(take) < separators and random_pool:
+                take.append(random_pool.pop(0))
+            while len(take) < separators:
+                biggest = max(blocks, key=len, default=None)
+                if biggest is None or len(biggest) <= 3:
+                    break
+                take.append(biggest.pop())
+            out = []
+            sep = 0
+            for i, block in enumerate(blocks):
+                out.extend(block)
+                if i < len(blocks) - 1:
+                    out.extend(take[sep:sep + level])
+                    sep += level
+            out.extend(random_pool)
+            return out
+        #level 3: round-robin across blocks, then random pool round-robin too
+        groups = list(blocks) + ([random_pool] if random_pool else [])
+        out = []
+        while any(groups):
+            for group in groups:
+                if group:
+                    out.append(group.pop(0))
+        return out
 
-    def set_post_hints(self, questions: list) -> dict:
-        """Bundle post-hints for all questions in a match.
+    def _treat_attention_span(self, questions, treatments, blocks=None):
+        """Difficulty (1-5) hardest first. Creep level lets the N hardest
+        questions drift N positions later in the pool. With flexibility
+        active, each block is ordered hardest first and block order is kept."""
+        level = self._get_treatment_value(treatments, 'attention_span', ATTENTION_CREEP_ATTRIBUTE, 0)
+        try:
+            level = int(level or 0)
+        except (TypeError, ValueError):
+            level = 0
 
-        Returns a dict mapping question_id -> list of post-hint dicts.
-        """
-        post_hints_by_q = {}
-        for q_info in questions:
-            q = q_info.get('q')
-            if not q:
-                continue
-            q_id = q.id
-            hints = self.D_S.get_post_hints_by_question(q_id)
-            post_hints_by_q[q_id] = [
-                {
-                    'hint_id': h.id,
-                    'hint_text': h.text,
-                    'hint_order': h.hint_order,
-                }
-                for h in hints
-            ]
+        def hard_first(items):
+            return sorted(items, key=lambda item: item.get('difficulty') or 0, reverse=True)
 
-        log.info("set_post_hints | questions=%d total_hints=%d",
-                 len(questions), sum(len(v) for v in post_hints_by_q.values()))
-        return post_hints_by_q
-
-    def set_play_hints(self, questions: list) -> dict:
-        """Bundle play-hints for all questions in a match.
-
-        Returns a dict mapping q_id -> list of play-hint dicts.
-        """
-        play_hints_by_q = {}
-        for q_info in questions:
-            q = q_info.get('q')
-            if not q:
-                continue
-            q_id = q.id
-            hints = self.D_S.get_play_hints_by_question(q_id)
-            play_hints_by_q[q_id] = [
-                {
-                    'hint_id': h.id,
-                    'hint_text': h.text,
-                    'hint_order': h.hint_order,
-                }
-                for h in hints
-            ]
-
-        log.info("set_play_hints | questions=%d total_hints=%d",
-                 len(questions), sum(len(v) for v in play_hints_by_q.values()))
-        return play_hints_by_q
-
-    def check_options(q):
-        if q and q.options:
-            for opt in q.options:
-                if opt.distractor_reading_trap:
-                    return 'reading_trap'
-                if opt.distractor_impulsive:
-                    return 'impulse'
-    
-    #not currently of use
-    def set_music(self, student_id: str, questions: list) -> tuple:
-        """Bundle music treatments for a match based on student diagnoses.
-
-        Returns (general_music, question_music_dict) where:
-          - general_music: situational label for the match overall
-          - question_music_dict: {q_id: music_description} per-question assignments
-        """
-        student = self.D_S.get_student(student_id)
-        if not student:
-            return ('', {})
-
-        diagnoses = self.D_S.get_diagnoses(student_id)
-        
-
-        # Map diagnosis types to audio treatments per the constraints table
-        MUSIC_MAP = {
-            'stress': 'heartbeat',
-            'impulsiveness': 'tempo_slow',
-            'working_memory': 'white_noise',
-            'attention': 'shatter',
-            'time_management': 'tick_tock',
-            'language': 'language_music',
-            'misconception': 'shatter',
-        }
-
-        # General situational label: collect all applicable diagnoses
-        applicable = [MUSIC_MAP[d] for d in diagnoses if d in MUSIC_MAP]
-        general_music = ', '.join(applicable) if applicable else ''
-
-        # Per-question music: check question attributes for matching
-        question_music: dict = {}
-        for q_info in questions:
-            q = q_info.get('q')
-            if not q:
-                continue
-            q_id = q.id
-            music_assignments = []
-
-            # Check question attributes against diagnosis map
-            if q.attrs and q.attrs.language_level and 'language' in MUSIC_MAP:#language challenging= true
-                music_assignments.append(MUSIC_MAP['language'])
-
-            # Check for trick question attribute
-            if q.question_type == 'trick_question' and 'impulsiveness' in MUSIC_MAP:
-                music_assignments.append(MUSIC_MAP['impulsiveness'])
-
-            # Working memory check via cognitive_load_index
-            if q.attrs and q.attrs.cognitive_load_index and q.attrs.cognitive_load_index > 3 and 'working_memory' in MUSIC_MAP:
-                music_assignments.append(MUSIC_MAP['working_memory'])
-
-            # Attention lapses: check for distractor-related flags
-            if q.attrs and q.attrs.multi_concept_flag and 'attention' in MUSIC_MAP:
-                music_assignments.append(MUSIC_MAP['attention'])
-
-            if music_assignments:
-                question_music[q_id] = '; '.join(music_assignments)
-
-        log.info("set_music | student_id=%s diagnoses=%s general=%s q_count=%d music_qs=%d",
-                 student_id, diagnoses, general_music, len(questions), len(question_music))
-        return general_music, question_music
+        if blocks:
+            blocked = {id(item) for block in blocks for item in block}
+            out = [item for block in blocks for item in hard_first(block)]
+            #questions in no block (random pool) keep their serving order
+            out.extend(item for item in questions if id(item) not in blocked)
+            return out
+        ordered = hard_first(questions)
+        if level <= 0 or len(ordered) <= level:
+            return ordered
+        head = ordered[:level]
+        rest = ordered[level:]
+        insert_at = min(len(rest), level)
+        return rest[:insert_at] + head + rest[insert_at:]

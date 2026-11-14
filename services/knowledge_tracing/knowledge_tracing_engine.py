@@ -9,24 +9,40 @@ import os
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from services.log_setup import get_logger
 from services.knowledge_tracing.BKT import next_response,update_prior
-from services.Interfaces import Component
-from collections import defaultdict
+from collections import Counter, defaultdict
+from math import ceil
 
 log=get_logger('knowledge_tracing_engine')
 
 
-class knowledge_tracing_engine(Component):
-    def __init__(self,D_S=None,calibration_window:int=10)->None:
+class knowledge_tracing_engine:
+    def __init__(self,data_service=None,calibration_window:int=10)->None:
         self.calibration_window:int = calibration_window
-        self.mediator = D_S  
-        log.info("constructed knowledge_tracing_engine | calibration_window=%d mediator=%s",
-                 calibration_window,type(D_S).__name__ if D_S else None)
+        self.data_service = data_service
+        log.info("constructed knowledge_tracing_engine | calibration_window=%d data=%s",
+                 calibration_window,type(data_service).__name__ if data_service else None)
 
     
     
     def _state(self, request_type: str, student_id: str, default=None):
-        value = self.mediator.request({'type': request_type, 'student_id': student_id})
+        if self.data_service is None:
+            return default
+        getters = {
+            'get_responses': self.data_service.get_responses,
+            'get_priors': self.data_service.get_priors,
+            'get_content_gaps': self.data_service.get_content_gaps,
+        }
+        getter = getters.get(request_type)
+        value = getter(student_id) if getter else None
         return default if value is None else value
+
+    def _get_question(self, q_id: str):
+        if self.data_service is None:
+            return None
+        result = self.data_service.get_question(q_id)
+        if isinstance(result, list):
+            return result[0] if result else None
+        return result
 
     def _get_responses(self, student_id: str) -> list:
         return self._state('get_responses', student_id, [])
@@ -48,7 +64,7 @@ class knowledge_tracing_engine(Component):
 
         log.info("calibrate_priors | student_id=%s responses=%d",student_id,len(responses))
         for _, _, q_id, response, *_ in responses:
-            question = self.mediator.request( {'type': 'get_question', 'question_id': q_id})
+            question = self._get_question(q_id)
             if not question:
                 continue
             for kc_id in question.get_skills():
@@ -61,11 +77,11 @@ class knowledge_tracing_engine(Component):
                 new_prior = max(0.01, min(0.99, new_prior))
                 log.debug("calibrate_priors | student_id=%s skill=%s prior %.3f -> %.3f (q_id=%s)",
                           student_id,kc_id,prior,new_prior,q_id)
-                self.mediator.request({'type': 'update_prior', 'student_id': student_id, 'skill_id': kc_id, 'new_prior': new_prior})
+                self.data_service.update_priors(student_id, kc_id, new_prior)
                 priors[kc_id] = new_prior
 
                 # apply proportional change to similar skills (with smaller multiplier)
-                skill = self.mediator.request({'type': 'get_skill', 'skill_id': kc_id})
+                skill = self.data_service.get_skill(kc_id)
                 if skill:
                     for sk in skill.get_similar():
                         if response:
@@ -74,7 +90,7 @@ class knowledge_tracing_engine(Component):
                             adjusted = prior * similar_incorrect_multiplier
                         adjusted = max(0.01, min(0.99, adjusted))
                         # update similar skill `sk` (not kc_id) via mediator
-                        self.mediator.request( {'type': 'update_prior', 'student_id': student_id, 'skill_id': sk, 'new_prior': adjusted})
+                        self.data_service.update_priors(student_id, sk, adjusted)
                         priors[sk] = adjusted
         log.info("calibrate_priors complete | student_id=%s skills=%d",
                  student_id,len(self._get_priors(student_id)))
@@ -87,7 +103,7 @@ class knowledge_tracing_engine(Component):
         response_index=0
         improvements=defaultdict(list)
         for q_id in q_ids:
-            question = self.mediator.request({'type': 'get_question', 'question_id': q_id})
+            question = self._get_question(q_id)
             
             if not question:
                 response_index += 1
@@ -99,10 +115,7 @@ class knowledge_tracing_engine(Component):
                 new_prior = max(0.01, min(0.99, new_prior))
                 log.debug("update_student_priors | student_id=%s skill=%s prior %.3f -> %.3f",
                           student_id,kc_id,prior,new_prior)
-                #single write path: route through the mediator so the
-                #repository persists it (direct entity mutation would not)
-                if self.mediator:
-                    self.mediator.request({'type': 'update_prior', 'student_id': student_id, 'skill_id': kc_id, 'new_prior': new_prior})
+                self.data_service.update_priors(student_id, kc_id, new_prior)
                 priors[kc_id] = new_prior
                 perc_change = (new_prior - prior) / prior 
                 self.update_similar_skills(student_id, kc_id, perc_change)
@@ -110,7 +123,7 @@ class knowledge_tracing_engine(Component):
             response_index+=1
     
     def update_similar_skills(self, student_id:str, skill_id:str, percentage_change:float)->None:
-        skill = self.mediator.request( {'type': 'get_skill', 'skill_id': skill_id})
+        skill = self.data_service.get_skill(skill_id)
         if not skill:
             return
         priors = self._get_priors(student_id)
@@ -120,10 +133,10 @@ class knowledge_tracing_engine(Component):
             updated = old_prior*(1+percentage_change)
             new_prior = max(0.01, min(0.99, updated))
             #write via mediator only - keeps repository persistence guaranteed
-            self.mediator.request({'type': 'update_prior', 'student_id': student_id, 'skill_id': sk, 'new_prior': new_prior})
+            self.data_service.update_priors(student_id, sk, new_prior)
     
     def predict_response(self, student_id:str, q_id:str)->tuple:
-        question = self.mediator.request({'type': 'get_question', 'question_id': q_id})
+        question = self._get_question(q_id)
         if not question:
             raise KeyError(f"Question {q_id} not found")
         priors = self._get_priors(student_id)
@@ -137,48 +150,117 @@ class knowledge_tracing_engine(Component):
         return p_C, pred
 
     def update_content_gaps(self,student_id:str)->dict:
-        """Gap_Absence	Answer is linguistically plausible but scientifically nonsensical — catches a student who is guessing.
-            Gap_Prior	Answer reflects an error in an earlier foundational skill (e.g. a math mistake in squaring a distance).
-            Gap_Concept	Answer uses the right vocabulary from the lesson but does not actually solve the problem — catches rote memorization.
-            Gap_Misconception	Answer reflects a logical conclusion built on a well-known, widespread scientific misconception.
+        """Gap_Absence	: mastery level below 0.25
+            Gap_Prior : at the level of responses for the lesson a majority of questions with any prerequisite are answered incorrectly
+            Gap_Concept: at the level of responses for the skill cluster questions with bloom_tax understand, apply, analyze,evaluate,create have higher error than remember
+            then get the atags on responses for each skill cluster
+            get the number of questions total for the skill cluster solved/total
+            if an atag is in the errors more than  2*(1+solved/total) rounded up and the diagnosis conditions above are true
+            insert a record into content gaps with skill cluster id and content_gap_type
+
         """
         priors = self._get_priors(student_id)
         responses = self._get_responses(student_id)
         if not priors and not responses:
             return {}
 
-        #for every skill-id with priors below 0.5 collect the atags of the error responses
-        weak_skills = {skill_id for skill_id, prior in priors.items() if prior < 0.5}
+        higher_order_bloom = {
+            "understand", "apply", "analyze", "analyse", "evaluate", "create",
+        }
+        question_cache = {}
+        skill_stats = defaultdict(lambda: {
+            "questions": {},
+            "error_atags": [],
+            "bloom_totals": Counter(),
+            "bloom_errors": Counter(),
+            "lesson_ids": set(),
+        })
+        lesson_prereq = defaultdict(lambda: {"total": 0, "errors": 0})
 
-        skill_atags = {}
         for response in responses:
-            _, _, q_id, response_value, _, _, _, _, _, atag = response
-            if response_value:  #correct -> not an error
-                continue
-            question = self.mediator.request( {'type': 'get_question', 'question_id': q_id})
+            _, _, q_id, _, error, _, _, _, _, atag = response
+            if q_id not in question_cache:
+                question_cache[q_id] = self._get_question(q_id)
+            question = question_cache[q_id]
             if not question:
                 continue
-            if atag is None:
-                # content_gap_type is now on Options; we use the correct one if it exists, otherwise first option
-                correct_opt = next((opt for opt in question.options if opt.is_correct), None)
-                atag = correct_opt.content_gap_type if correct_opt else (question.options[0].content_gap_type if question.options else None)
-            for skill_id in question.get_skills():
-                if skill_id in weak_skills:
-                    skill_atags.setdefault(skill_id, []).append(atag)
+
+            skills = question.get_skills()
+            if not skills:
+                continue
+
+            bloom = (getattr(question, "bloom_taxonomy_level", None) or "").strip().lower()
+            lesson_id = getattr(question, "lesson_id", None)
+            prereqs = list(getattr(
+                getattr(question, "attrs", None), "prerequisite_concept_ids", []) or [])
+            correct = not error
+
+            if prereqs and lesson_id:
+                lesson_prereq[lesson_id]["total"] += 1
+                if not correct:
+                    lesson_prereq[lesson_id]["errors"] += 1
+
+            for skill_id in skills:
+                stats = skill_stats[skill_id]
+                stats["questions"][q_id] = correct
+                stats["bloom_totals"][bloom] += 1
+                if not correct:
+                    stats["bloom_errors"][bloom] += 1
+                    if atag:
+                        stats["error_atags"].append(atag)
+                if lesson_id:
+                    stats["lesson_ids"].add(lesson_id)
 
         content_gap_types = dict(self._get_content_gaps(student_id) or {})
+        weak_skills = set()
 
         for skill_id, prior in priors.items():
-            if prior < 0.5:
-                #find the most frequent atag in these errors
-                atags = [g for g in skill_atags.get(skill_id, []) if g]
-                if atags:
-                    content_gap_types[skill_id] = max(set(atags), key=atags.count)
-            else:
-                #remove skills with prior>0.5 from the content gap types
+            if prior >= 0.5:
                 content_gap_types.pop(skill_id, None)
+                continue
 
-        self.mediator.request({'type': 'update_content_gaps', 'student_id': student_id, 'content_gap_types': content_gap_types})
+            weak_skills.add(skill_id)
+            stats = skill_stats.get(skill_id)
+            if not stats:
+                continue
+
+            total = len(stats["questions"])
+            solved = sum(1 for correct in stats["questions"].values() if correct)
+            threshold = ceil(2 * (1 + (solved / total if total else 0)))
+
+            prior_gap = any(
+                lesson_prereq[lesson_id]["total"] > 0
+                and lesson_prereq[lesson_id]["errors"]
+                > lesson_prereq[lesson_id]["total"] / 2
+                for lesson_id in stats["lesson_ids"]
+            )
+
+            higher_total = sum(stats["bloom_totals"][b] for b in higher_order_bloom)
+            higher_errors = sum(stats["bloom_errors"][b] for b in higher_order_bloom)
+            remember_total = stats["bloom_totals"]["remember"]
+            remember_errors = stats["bloom_errors"]["remember"]
+            concept_gap = (
+                higher_total > 0
+                and remember_total > 0
+                and higher_errors / higher_total > remember_errors / remember_total
+            )
+
+            condition_by_gap = {
+                "Gap_Absence": prior < 0.25,
+                "Gap_Prior": prior_gap,
+                "Gap_Concept": concept_gap,
+                "Gap_Misconception": True,
+            }
+            candidates = [
+                (count, gap_type)
+                for gap_type, count in Counter(stats["error_atags"]).items()
+                if count > threshold and condition_by_gap.get(gap_type, False)
+            ]
+            if candidates:
+                _, gap_type = max(candidates)
+                content_gap_types[skill_id] = gap_type
+
+        self.data_service.update_content_gaps(student_id, content_gap_types)
         log.info("update_content_gaps | student_id=%s weak_skills=%d gaps=%s",
                  student_id,len(weak_skills),content_gap_types)
         return content_gap_types

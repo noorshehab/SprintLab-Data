@@ -45,6 +45,8 @@ class DBConfig:
             "password": self.password,
             "port": self.port,
             "autocommit": autocommit,
+            "charset": "utf8mb4",
+            "collation": "utf8mb4_0900_ai_ci",
             "cursorclass": pymysql.cursors.DictCursor,
         }
         if include_database:

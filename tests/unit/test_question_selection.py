@@ -5,21 +5,33 @@ from services.question_bandit.MAB import ContextualBandit
 from services.question_bandit.Question_Selection_service import Question_Selection_Service
 
 
-class FakeMatchService:
-    """Stands in for Match_Service mediator."""
+class FakeDataService:
+    """Narrow Data_Service stand-in for selection tests."""
 
     def __init__(self, student, candidates):
         self.student = student
-        self.candidates = candidates  # dict {q_id: question}
+        self.candidates = candidates
         self.requests = []
 
-    def request(self, request):
-        self.requests.append(request)
-        if request.get('type') == 'get_student':
-            return self.student
-        if request.get('type') == 'query':
-            return self.candidates
-        return None
+    def get_student(self, student_id):
+        self.requests.append(('get_student', student_id))
+        return self.student
+
+    def get_treatments(self, student_id):
+        self.requests.append(('get_treatments', student_id))
+        return self.student.get_treatments() if self.student else []
+
+    def get_diagnoses(self, student_id):
+        self.requests.append(('get_diagnoses', student_id))
+        return self.student.get_diagnoses() if self.student else []
+
+    def get_priors(self, student_id):
+        self.requests.append(('get_priors', student_id))
+        return self.student.get_priors() if self.student else {}
+
+    def query(self, parameters):
+        self.requests.append(('query', parameters))
+        return self.candidates
 
 
 @pytest.fixture
@@ -33,14 +45,22 @@ def _make_question(q_id, skill_cluster_id, difficulty=0.5):
                     difficulty_level=difficulty, p_g=0.1)
 
 
-def test_unwrap_treatment_plan_produces_conditions():
-    treatment = {
-        'general': {'language': {'language_level': 'Q1', 'Operator': '=='},
-                    'working_memory': {'cognitive_load': 1, 'Operator': '<='}},
-        'specific': {'KC-BIO-01': {'bloom_taxonomy_level': ['Remember'], 'Operator': 'in'}},
-    }
-    svc = Question_Selection_Service(ContextualBandit(), FakeMatchService(None, {}))
-    conditions = svc._unwrap_treatment_plan(treatment)
+def test_unwrap_treatments_produces_conditions():
+    treatments = [
+        {'diagnosis_id': 'language', 'question_attribute': 'language_level',
+         'query_operator': '==', 'value': 'Q1'},
+        {'diagnosis_id': 'working_memory', 'question_attribute': 'cognitive_load',
+         'query_operator': '<=', 'value': 1},
+        {'diagnosis_id': 'KC-BIO-01', 'question_attribute': 'bloom_taxonomy_level',
+         'query_operator': 'in', 'value': ['Remember']},
+        {'diagnosis_id': 'flexibility', 'question_attribute': 'interleave',
+         'query_operator': '==', 'value': 2},
+        {'diagnosis_id': 'attention_span', 'question_attribute': 'interleave_difficult',
+         'query_operator': '==', 'value': 1},
+    ]
+    svc = Question_Selection_Service(ContextualBandit(), FakeDataService(None, {}))
+    conditions = svc._unwrap_treatments(
+        treatments, ['language', 'working_memory'])
 
     assert {'Topic': 'general', 'Attribute': 'language_level',
             'Operator': '==', 'Threshold': 'Q1'} in conditions
@@ -48,29 +68,27 @@ def test_unwrap_treatment_plan_produces_conditions():
             'Operator': '<=', 'Threshold': 1} in conditions
     assert {'Topic': 'KC-BIO-01', 'Attribute': 'bloom_taxonomy_level',
             'Operator': 'in', 'Threshold': ['Remember']} in conditions
+    #ordering-only treatments never reach the query builder
+    assert all(c['Attribute'] not in ('interleave', 'interleave_difficult') for c in conditions)
     assert len(conditions) == 3
 
 
-def test_get_candidate_questions_sends_query_to_mediator():
+def test_get_candidate_questions_queries_data_service():
     from services.Entities import student
 
     s = student('S1')
-    s.update_treatment_plan('t', 'treatment_plan',
-                            {'general': {}, 'specific': {}})
-    mediator = FakeMatchService(s, {})
-    svc = Question_Selection_Service(ContextualBandit(), mediator)
+    data_service = FakeDataService(s, {})
+    svc = Question_Selection_Service(ContextualBandit(), data_service)
     svc.get_candidate_questions('S1')
 
-    assert any(r.get('type') == 'query' for r in mediator.requests)
+    assert any(item[0] == 'query' for item in data_service.requests)
 
 
 def test_get_optimal_set_empty_candidates_returns_empty_frame():
     from services.Entities import student
 
     s = student('S1')
-    s.update_treatment_plan('t', 'treatment_plan',
-                            {'general': {}, 'specific': {}})
-    svc = Question_Selection_Service(ContextualBandit(), FakeMatchService(s, None))
+    svc = Question_Selection_Service(ContextualBandit(), FakeDataService(s, None))
 
     result = svc.get_optimal_set('S1')
     assert isinstance(result, pd.DataFrame)

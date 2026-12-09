@@ -17,7 +17,7 @@ Services receive their dependencies directly; there is no mediator.
 |---|---|---|---|
 | `POST /diagnostics/run` | `{studentId, Answers:[{questionId, response, responseTimeSeconds, stressTrigger?, answerTag?}]}` | **202** `{jobId, status:"processing"}` | Background task calls `LearningAnalytics.run_diagnostics`: absorbs answers, runs KT calibrate+update and content gaps, then forces BD diagnosis and sets/updates treatment rows. Explicitly bypasses the 100/10 gates |
 | `GET /diagnostics/{jobId}` | — | `{status: processing\|completed\|failed, result: {priorsWritten, treatmentPlanWritten}}` | JobStore lookup; 404 for unknown ids |
-| `POST /matches` | `{studentId}` or `{playerIds:[...], groupSize:m}` | **201** single `{matchId, questions}` or grouped `{groups:[{matchId, playerIds, questions, ...}]}` | Single path calls `Match_Service.set_match`; grouped path calls `MatchPlayersService`, builds collective profiles, then `Match_Service.set_match_for_profile` |
+| `POST /matches` | `{studentId}` or `{playerIds:[...], groupSize:m}` | **201** single `{matchId, questions, pre_hints, post_hints}` or grouped `{groups:[{matchId, playerIds, questions, pre_hints, post_hints}]}` (see "Match hints" below) | Single path calls `Match_Service.set_match`; grouped path calls `MatchPlayersService`, builds collective profiles, then `Match_Service.set_match_for_profile` |
 | `POST /matches/{id}/answers` | `{studentId?, questionId, response, responseTimeSeconds, stressTrigger?, answerTag?}` | 200 `{accepted:true}` | Appends to the stored match; `studentId` attributes grouped answers; 404 unknown match |
 | `POST /matches/{id}/complete` | — | 200 `{deltaMastery, updatedPriors, behavioralScores, updatedTreatmentPlan}` | Progress tracking: feeds accumulated answers through KT update + content gaps + forced BD + treatment update. See below |
 | `GET /questions` | JSON body `{allQs:"True"\|"False", ids:[...]}` | 200 `{Questions:[...]}` | Whitelisted DTOs; 400 when neither filter given |
@@ -38,6 +38,33 @@ Services receive their dependencies directly; there is no mediator.
 - `updatedTreatmentPlan`: constraint list
   `[{Topic, Attribute, Operator, Threshold}]` from
   `Question_Selection_Service._unwrap_treatments`
+
+## Match hints
+
+`POST /matches` returns hints in three places:
+
+- `pre_hints`: every pre-hint for the student's (or group profile's)
+  diagnoses, as `{hintId, hintText, diagnosis, hint_type}`. This list is
+  kept so older clients still work.
+- `questions[i].preHintIds`: the `hintId`s from `pre_hints` to show right
+  before question `i`. Empty when nothing applies. The rules are:
+  - `flexibility`: the first question of each new block once the previous
+    block ends. Blocks only exist when a flexibility treatment row is
+    active.
+  - `language`: questions with `language_challenging` set.
+  - `working_memory`: questions with `cognitive_load >= 3`.
+  - `impulsiveness`: questions with at least one `distractor_impulsive`
+    option.
+- `post_hints`: feedback items to show after an answer.
+  - LLM items (`pipelineType` of `gap_prior`, `misconception`, `language_*`
+    or `working_memory`) are present only when `OPENROUTER_API_KEY` is set
+    and post-feedback is enabled.
+  - Static items are always present when their diagnosis applies. Today
+    there is one: for `stress`, `{hintId:"post_stress",
+    pipelineType:"post_stress", questionId:null, trigger:"incorrect",
+    text:"Keep going, You're still in this"}`, shown after any incorrect
+    answer. Its text comes from the `pre_hints` row with
+    `hint_type = 'post_stress'` when one is seeded.
 
 ## Batch reprocessing contract
 

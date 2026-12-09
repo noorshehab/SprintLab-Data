@@ -20,6 +20,7 @@ env:
   DB_NAME: ${{ vars.DEV_DB_NAME }}
   REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
   LETSENCRYPT_EMAIL: ${{ vars.LETSENCRYPT_EMAIL }}
+  OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
 
 jobs:
   deploy:
@@ -33,7 +34,7 @@ jobs:
           username: ${{ vars.VM_USER || 'ubuntu' }}
           key: ${{ secrets.SSH_KEY_VM }}
           command_timeout: 30m
-          envs: DB_HOST,DB_PORT,DB_USER,DB_PASSWORD,DB_NAME,REPO_URL,LETSENCRYPT_EMAIL
+          envs: DB_HOST,DB_PORT,DB_USER,DB_PASSWORD,DB_NAME,REPO_URL,LETSENCRYPT_EMAIL,OPENROUTER_API_KEY
           script: |
             set -eu
 
@@ -64,7 +65,16 @@ jobs:
               printf 'DB_NAME=%s\n' "$DB_NAME"
               printf 'STORAGE_MODE=mysql\n'
               printf 'SPRINTLAB_LOG_CONSOLE=1\n'
+              if [ -n "${OPENROUTER_API_KEY:-}" ]; then
+                printf 'OPENROUTER_API_KEY=%s\n' "$OPENROUTER_API_KEY"
+                printf 'POST_FEEDBACK_ENABLED=1\n'
+              else
+                printf 'POST_FEEDBACK_ENABLED=0\n'
+              fi
             } > .env
+            if [ -z "${OPENROUTER_API_KEY:-}" ]; then
+              echo "OPENROUTER_API_KEY secret is empty; LLM post-feedback stays off." >&2
+            fi
 
             echo "Building application image..."
             docker build -t "$IMAGE" .
@@ -76,6 +86,12 @@ jobs:
               python -m services.storage.scripts.indexes
             docker run --rm --env-file .env "$IMAGE" \
               python -m services.storage.scripts.procedures
+
+            echo "Seeding diagnostic thresholds and hints..."
+            docker run --rm --env-file .env "$IMAGE" \
+              python -m services.storage.scripts.seed_diagnostic_thresholds
+            docker run --rm --env-file .env "$IMAGE" \
+              python -m services.storage.scripts.seed_pre_hints
 
             echo "Starting API container..."
             mkdir -p logs

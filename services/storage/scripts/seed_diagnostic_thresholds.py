@@ -9,9 +9,9 @@ import os
 import sys
 
 try:
-    from .db_config import add_arguments, config_from_namespace
+    from .db_config import DBConfig, add_arguments, config_from_namespace
 except ImportError:  # direct script execution
-    from db_config import add_arguments, config_from_namespace
+    from db_config import DBConfig, add_arguments, config_from_namespace
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..')))
 
@@ -54,6 +54,28 @@ def _row_values(diagnosis_id, row):
     )
 
 
+def _same(a, b) -> bool:
+    if a is None or b is None:
+        return a is None and b is None
+    try:
+        return abs(float(a) - float(b)) < 1e-9
+    except (TypeError, ValueError):
+        return str(a) == str(b)
+
+
+def _matches_current(current_rows, values) -> bool:
+    """True when exactly one current row already holds these parameters, so
+    re-running the seed (e.g. on every deploy) adds no new versions."""
+    if len(current_rows) != 1:
+        return False
+    row = current_rows[0]
+    _, _, mean, std, sample_size, threshold, test_type = values
+    return (_same(row.get('Mean'), mean) and _same(row.get('Std'), std)
+            and _same(row.get('SampleSize'), sample_size)
+            and _same(row.get('Threshold'), threshold)
+            and str(row.get('TestType')) == test_type)
+
+
 def seed_diagnostic_thresholds(host: str | None = None, user: str | None = None,
                                password: str | None = None, port: int | str | None = None,
                                db_name: str | None = None):
@@ -78,15 +100,27 @@ def seed_diagnostic_thresholds(host: str | None = None, user: str | None = None,
         );
     """
 
+    current_sql = """
+        SELECT `Mean`, `Std`, `SampleSize`, `Threshold`, `TestType`
+        FROM `DiagnosticThresholds`
+        WHERE `DiagnosisID` = %s AND `Current` = TRUE;
+    """
+
     try:
+        seeded = 0
         with conn.cursor() as cursor:
             for diagnosis_id, row in DEFAULT_PARAMETERS.items():
                 values = _row_values(diagnosis_id, row)
+                cursor.execute(current_sql, (diagnosis_id,))
+                if _matches_current(cursor.fetchall(), values):
+                    print(f"Diagnosis `{diagnosis_id}` already current, skipped")
+                    continue
                 cursor.execute(expire_sql, (diagnosis_id,))
                 cursor.execute(insert_sql, values)
+                seeded += 1
                 print(f"Seeded diagnosis `{diagnosis_id}` ({values[-1]})")
         conn.commit()
-        print(f"\nSeeded {len(DEFAULT_PARAMETERS)} diagnostic thresholds.")
+        print(f"\nSeeded {seeded} of {len(DEFAULT_PARAMETERS)} diagnostic thresholds.")
     except Exception:
         conn.rollback()
         raise

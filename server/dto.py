@@ -62,10 +62,14 @@ def question_dto(q: Any) -> dict[str, Any]:
 
 
 def match_questions_dto(questions: list[dict]) -> list[dict[str, Any]]:
-    """set_match returns [{'q': entity, 'difficulty': x, 'unit': y}]."""
+    """set_match returns [{'q': entity, 'difficulty': x, 'unit': y,
+    'pre_hint_ids': [...]}]. preHintIds lists the match pre_hints to show
+    right before this question."""
     return [{'question': question_dto(item['q']),
              'difficulty': item['difficulty'],
-             'unit': item['unit']} for item in questions]
+             'unit': item['unit'],
+             'preHintIds': list(item.get('pre_hint_ids') or [])}
+            for item in questions]
 
 
 def treatment_dto(row: dict[str, Any]) -> dict[str, Any]:

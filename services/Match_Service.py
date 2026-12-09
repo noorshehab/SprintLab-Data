@@ -14,6 +14,28 @@ from services.treatment_schema import INTERLEAVE_ATTRIBUTE, ATTENTION_CREEP_ATTR
 
 log=get_logger('Match_Service')
 
+STRESS_POST_HINT_ID = 'post_stress'
+STRESS_POST_HINT_TYPE = 'post_stress'
+STRESS_POST_HINT_TEXT = "Keep going, You're still in this"
+POST_HINT_TYPES = frozenset({STRESS_POST_HINT_TYPE})
+WM_HINT_MIN_COGNITIVE_LOAD = 3
+
+
+def _truthy(value) -> bool:
+    if isinstance(value, str):
+        return value.strip().lower() in {'true', '1', 'yes', 'y'}
+    try:
+        return bool(value)
+    except (TypeError, ValueError):
+        return False
+
+
+def _number(value) -> float:
+    try:
+        return float(value or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
 class Match_Service(Subscriber):
     def __init__(self,Q_S:Question_Selection_Service,D_S:Data_Service,
                  post_feedback:Post_Feedback|None=None,
@@ -73,10 +95,12 @@ class Match_Service(Subscriber):
         pre_hints=self._pre_hints(diagnoses)
         questions=self._build_questions(ideal_set)
         treatments=self.D_S.get_treatments(student_id)
-        questions, order_applied=self._apply_order(questions, treatments)
+        questions, order_applied, blocks=self._apply_order_with_blocks(questions, treatments)
+        self._place_pre_hints(questions, diagnoses, pre_hints, blocks)
 
         post_hints = self.post_feedback.generate(
             student_id, [item['q'] for item in questions], diagnoses)
+        post_hints = post_hints + self._static_post_hints(diagnoses)
 
         log.info("set_match | student_id=%s candidates=%d returned=%d diagnoses=%s order=%s post_hints=%d",
                  student_id,len(ideal_set),len(questions),diagnoses,order_applied,
@@ -89,10 +113,12 @@ class Match_Service(Subscriber):
         diagnoses = list(profile.diagnoses)
         pre_hints = self._pre_hints(diagnoses)
         questions = self._build_questions(ideal_set)
-        questions, order_applied = self._apply_order(questions, treatments)
+        questions, order_applied, blocks = self._apply_order_with_blocks(questions, treatments)
+        self._place_pre_hints(questions, diagnoses, pre_hints, blocks)
         context_id = self._profile_key(profile)
         post_hints = self.post_feedback.generate(
             context_id, [item['q'] for item in questions], diagnoses)
+        post_hints = post_hints + self._static_post_hints(diagnoses)
 
         log.info("set_match_for_profile | players=%s candidates=%d returned=%d diagnoses=%s order=%s post_hints=%d",
                  list(profile.player_ids),len(ideal_set),len(questions),diagnoses,
@@ -118,6 +144,8 @@ class Match_Service(Subscriber):
         seen_hints=set()
         for diagnosis_id in diagnoses:
             for hint in self.D_S.get_pre_hints_by_diagnosis(diagnosis_id):
+                if getattr(hint, 'hint_type', None) in POST_HINT_TYPES:
+                    continue  # static post-feedback rows share the table
                 if hint.hint_id not in seen_hints:
                     seen_hints.add(hint.hint_id)
                     pre_hints.append(hint)
@@ -134,8 +162,81 @@ class Match_Service(Subscriber):
                                   'lesson_id':getattr(q,'lesson_id',None)})
         return questions
 
+    #--- pre-hint placement -------------------------------------------------
+    def _place_pre_hints(self, questions, diagnoses, pre_hints, blocks=None) -> None:
+        """Attach pre-hint ids to the questions they should appear before.
+
+        - flexibility: first question of each new block once a block ends
+        - language: questions flagged language_challenging
+        - working_memory: questions with cognitive_load >= WM_HINT_MIN_COGNITIVE_LOAD
+        - impulsiveness: questions with a distractor_impulsive option
+        The match-level pre_hints list is left untouched for older clients.
+        """
+        diagnosis_set = set(diagnoses or [])
+        hint_ids: dict[str, list[str]] = {}
+        for hint in pre_hints or []:
+            diagnosis = getattr(hint, 'diagnosis', None)
+            if diagnosis in diagnosis_set:
+                hint_ids.setdefault(diagnosis, []).append(hint.hint_id)
+
+        block_of = {}
+        for index, block in enumerate(blocks or []):
+            for item in block:
+                block_of[id(item)] = index
+
+        seen_groups = set()
+        prev_group = None
+        for position, item in enumerate(questions):
+            q = item.get('q')
+            ids: list[str] = []
+            if 'flexibility' in hint_ids and block_of:
+                group = block_of.get(id(item), 'pool')
+                if position > 0 and group != prev_group and group not in seen_groups:
+                    ids.extend(hint_ids['flexibility'])
+                seen_groups.add(group)
+                prev_group = group
+            if 'language' in hint_ids and _truthy(getattr(q, 'language_challenging', False)):
+                ids.extend(hint_ids['language'])
+            if 'working_memory' in hint_ids and _number(
+                    getattr(q, 'cognitive_load', 0)) >= WM_HINT_MIN_COGNITIVE_LOAD:
+                ids.extend(hint_ids['working_memory'])
+            if 'impulsiveness' in hint_ids and any(
+                    _truthy(getattr(opt, 'distractor_impulsive', False))
+                    for opt in (getattr(q, 'options', None) or [])):
+                ids.extend(hint_ids['impulsiveness'])
+            item['pre_hint_ids'] = list(dict.fromkeys(ids))
+
+    #--- static post-feedback -------------------------------------------------
+    def _static_post_hints(self, diagnoses) -> list[dict]:
+        """Non-LLM post-feedback shown after any incorrect answer."""
+        if 'stress' not in set(diagnoses or []):
+            return []
+        text = STRESS_POST_HINT_TEXT
+        hint_id = STRESS_POST_HINT_ID
+        for hint in self.D_S.get_pre_hints_by_diagnosis('stress') or []:
+            if getattr(hint, 'hint_type', None) == STRESS_POST_HINT_TYPE:
+                text, hint_id = hint.get_text(), hint.hint_id
+                break
+        return [{
+            'hintId': hint_id,
+            'questionId': None,
+            'pipelineType': STRESS_POST_HINT_TYPE,
+            'diagnosis': 'stress',
+            'trigger': 'incorrect',
+            'optionId': None,
+            'callout': '',
+            'editedExplanation': '',
+            'text': text,
+            'response': {},
+        }]
+
     def _apply_order(self, questions, treatments):
+        questions, order_applied, _ = self._apply_order_with_blocks(questions, treatments)
+        return questions, order_applied
+
+    def _apply_order_with_blocks(self, questions, treatments):
         order_applied:str='none'
+        blocks = []
         if self._get_treatment_value(treatments, 'flexibility', INTERLEAVE_ATTRIBUTE) is not None:
             questions, blocks = self._treat_flexibility(questions, treatments)
             order_applied=f'flexibility:level_{self._get_treatment_value(treatments, "flexibility", INTERLEAVE_ATTRIBUTE, 0)}'
@@ -145,7 +246,7 @@ class Match_Service(Subscriber):
         elif self._get_treatment_value(treatments, 'attention_span', ATTENTION_CREEP_ATTRIBUTE) is not None:
             questions = self._treat_attention_span(questions, treatments)
             order_applied=f'attention_span:creep_{self._get_treatment_value(treatments, "attention_span", ATTENTION_CREEP_ATTRIBUTE, 0)}'
-        return questions, order_applied
+        return questions, order_applied, blocks
 
     @staticmethod
     def _profile_key(profile) -> str:

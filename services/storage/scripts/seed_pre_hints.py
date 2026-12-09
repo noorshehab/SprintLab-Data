@@ -1,15 +1,19 @@
-"""Seed the pre_hints table with the four fixed diagnosis pre-hints.
+"""Seed the pre_hints table with the fixed diagnosis hints.
 
-Each hint references a current DiagnosisID in DiagnosticThresholds, so run
-seed_diagnostic_thresholds.py first. Re-running is safe: rows are upserted on
-hint_id.
+Four rows are pre-hints. The `post_stress` row is the static stress
+post-feedback; Match_Service reads it by hint_type and keeps it out of the
+pre-hint list. Each hint references a current DiagnosisID in
+DiagnosticThresholds, so run seed_diagnostic_thresholds first. Re-running is
+safe: rows are upserted on hint_id.
+
+    python -m services.storage.scripts.seed_pre_hints
 """
 import argparse
 
 try:
-    from db_config import add_arguments, config_from_namespace
+    from .db_config import DBConfig, add_arguments, config_from_namespace
 except ImportError:  # direct script execution
-    from db_config import add_arguments, config_from_namespace
+    from db_config import DBConfig, add_arguments, config_from_namespace
 
 
 PRE_HINTS = [
@@ -37,13 +41,19 @@ PRE_HINTS = [
         'diagnosis': 'impulsiveness',
         'hint_type': 'impulsiveness',
     },
+    {
+        'hint_id': 'post_stress',
+        'hint_text': "Keep going, You're still in this",
+        'diagnosis': 'stress',
+        'hint_type': 'post_stress',
+    },
 ]
 
 
 def seed_pre_hints(host: str | None = None, user: str | None = None,
                    password: str | None = None, port: int | str | None = None,
                    db_name: str | None = None):
-    cfg = config_from_namespace(
+    cfg = DBConfig.from_values(
         host=host, user=user, password=password, port=port, db_name=db_name)
 
     print(f"Connecting to MySQL at {cfg.host}:{cfg.port}/{cfg.db_name}...")
@@ -73,7 +83,7 @@ def seed_pre_hints(host: str | None = None, user: str | None = None,
                 raise RuntimeError(
                     "Missing current DiagnosticThresholds rows for: "
                     + ", ".join(missing)
-                    + ". Run seed_diagnostic_thresholds.py first.")
+                    + ". Run seed_diagnostic_thresholds first.")
 
             for hint in PRE_HINTS:
                 cursor.execute(upsert_sql, (

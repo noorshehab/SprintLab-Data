@@ -5,18 +5,18 @@ from typing import Any
 
 OPTION_DTO_FIELDS = [
     'option_id', 'content', 'is_correct', 'display_order',
-    'content_gap_type', 'distractor_reading_trap', 'distractor_impulsive',
-    'prior_skill_reference',
+    'content_gap_type', 'misconception_tag', 'distractor_reading_trap',
+    'distractor_impulsive', 'prior_skill_reference',
 ]
 
 QUESTION_DTO_FIELDS = [
     #identity / taxonomy
-    'id', 'question_type', 'question_text', 'question_language',
+    'id', 'question_type', 'question_text', 'explanation', 'question_language',
     'skill_cluster_id', 'skill_ids', 'unit_id', 'lesson_id',
     'subject', 'grade', 'grade_band',
     #serving-relevant derived + treated fields
     'difficulty_level', 'language_level', 'reasoning_level',
-    'cognitive_load', 'cognitive_load_index', 'logical_steps',
+    'cognitive_load', 'cognitive_load_index', 'time_pressure_index', 'logical_steps',
     'theoretical_time',
     'variables_count', 'time_pressure_flag', 'visual_dependency',
     'multi_concept_flag', 'bloom_taxonomy_level',
@@ -89,6 +89,10 @@ def student_dto(s: Any, data_service: Any) -> dict[str, Any]:
 
 
 def response_dto(record: dict[str, Any]) -> dict[str, Any]:
+    answer_tags = record.get('answerTags')
+    if answer_tags is None:
+        answer_tag = record.get('answerTag')
+        answer_tags = [answer_tag] if answer_tag else []
     return {
         'matchId': record['matchId'],
         'date': record.get('date'),
@@ -100,7 +104,8 @@ def response_dto(record: dict[str, Any]) -> dict[str, Any]:
         'responseTimeSeconds': float(record.get('responseTimeSeconds') or 0.0),
         'stressTrigger': int(record.get('stressTrigger') or 0),
         'hintsUsed': int(record.get('hintsUsed') or 0),
-        'answerTag': record.get('answerTag'),
+        'answerTag': record.get('answerTag') or (answer_tags[0] if answer_tags else None),
+        'answerTags': answer_tags,
     }
 
 

@@ -94,3 +94,62 @@ def test_update_ignores_unknown_student(data_service):
     match.Q_S.update = lambda *a: called.append(a)
     match.update('priors_updated', {'student_id': 'GHOST', 'questions': []})
     assert not called
+
+
+def test_set_match_returns_generated_post_feedback(data_service):
+    class FakePostFeedback:
+        enabled = True
+
+        def __init__(self):
+            self.calls = []
+
+        def generate(self, student_id, questions, diagnoses=None):
+            self.calls.append((student_id, [q.id for q in questions], diagnoses))
+            return [{'questionId': questions[0].id, 'pipelineType': 'test'}]
+
+    match = Match_Service(
+        Question_Selection_Service(ContextualBandit(), data_service),
+        data_service,
+        post_feedback=FakePostFeedback(),
+    )
+    match.Q_S.Bandit.select = lambda *a, **k: __import__('pandas').DataFrame(
+        [{'q_id': qid} for qid in ['qA', 'qB']])
+
+    _, _, post_feedback = match.set_match('S1')
+
+    assert post_feedback == [{'questionId': 'qA', 'pipelineType': 'test'}]
+    assert match.post_feedback.calls[0][0] == 'S1'
+    assert match.post_feedback.calls[0][1] == ['qA', 'qB']
+
+
+def test_set_group_matches_uses_match_players_and_profile_path(data_service):
+    from services.MatchPlayersService import MatchProfile
+
+    class FakeMatchPlayers:
+        def __init__(self):
+            self.calls = []
+
+        def match_players(self, player_ids, group_size):
+            self.calls.append((player_ids, group_size))
+            return [MatchProfile(
+                player_ids=('S1', 'S2'),
+                diagnoses=(),
+                deltas={},
+                priors={'KC-1': 0.4},
+            )]
+
+    players = FakeMatchPlayers()
+    match = Match_Service(
+        Question_Selection_Service(ContextualBandit(), data_service),
+        data_service,
+        match_players=players,
+    )
+    match.Q_S.Bandit.select = lambda *a, **k: __import__('pandas').DataFrame(
+        [{'q_id': qid} for qid in ['qA', 'qB']])
+
+    results = match.set_group_matches(['S1', 'S2'], 2)
+
+    assert players.calls == [(['S1', 'S2'], 2)]
+    assert len(results) == 1
+    assert results[0]['profile'].player_ids == ('S1', 'S2')
+    assert [item['q'].id for item in results[0]['questions']] == ['qA', 'qB']

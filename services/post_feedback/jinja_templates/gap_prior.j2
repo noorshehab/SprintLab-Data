@@ -1,0 +1,25 @@
+You are writing pre-emptive post-question feedback for a student who is weak in the question's prerequisite concept ({{ prerequisite_concept_id }}).
+
+Target Inputs:
+- Question Text: {{ question_text }}
+- Core Explanation: {{ explanation }}
+- Prerequisite Concept ID: {{ prerequisite_concept_id }}
+- Prerequisite Concept Summary: {{ prerequisite_summary | default(prerequisite_concept_id, true) }}
+
+Task:
+1. Briefly state the prerequisite rule/idea the student needs to recall so they have the missing foundation.
+2. Connect that prerequisite rule directly into the core explanation so the student sees how the prerequisite drives the answer to this question.
+3. Keep both parts concise so that `prerequisite_callout` + `" "` + `edited_explanation` combined is strictly <= 130 characters, with plain text only (no markdown, no prefixes).
+
+One-Shot Example:
+Input:
+- Question Text: "Gasoline and diesel oil are fractions obtained by the fractional distillation of petroleum. Which row about gasoline and diesel oil is correct?"[cite: 2, 9]
+- Core Explanation: "Gasoline has smaller molecules with weaker intermolecular forces, so it boils and condenses higher up at a lower temperature."
+- Prerequisite Concept ID: "SKILL_BOILING_POINT_INTERMOLECULAR_FORCES"[cite: 9]
+- Prerequisite Concept Summary: "Smaller molecules have weaker intermolecular forces and lower boiling points."
+
+Output:
+{
+  "prerequisite_callout": "Remember smaller molecules boil at lower temperatures.",
+  "edited_explanation": "Gasoline has smaller molecules with weaker forces, so it condenses higher."
+}

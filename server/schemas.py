@@ -24,6 +24,7 @@ class OptionIn(BaseModel):
     is_correct: bool = False
     display_order: int = 0
     content_gap_type: Optional[str] = None
+    misconception_tag: Optional[str] = None
     distractor_reading_trap: bool = False
     distractor_impulsive: bool = False
     prior_skill_reference: list[str] = Field(default_factory=list)
@@ -37,6 +38,7 @@ class QuestionAttributesIn(BaseModel):
     variables_count: int = 0
     logical_steps: int = 0
     cognitive_load_index: Optional[int] = None
+    time_pressure_index: Optional[int] = None
     trick_question: bool = False
     visual_dependency: bool = False
     real_world_context: bool = False
@@ -50,6 +52,7 @@ class QuestionIn(BaseModel):
     q_id: str = Field(min_length=1)
     question_type: str = Field(default="mcq", min_length=1)
     question_text: str = Field(min_length=1)
+    explanation: str = Field(min_length=1)
     grade: Optional[int] = None
     grade_band: Optional[str] = None
     subject: Optional[str] = None
@@ -135,7 +138,22 @@ class DiagnosticsStatus(BaseModel):
 #--- matches ------------------------------------------------------------
 
 class MatchCreate(BaseModel):
-    studentId: str
+    studentId: Optional[str] = None
+    playerIds: Optional[list[str]] = None
+    groupSize: Optional[int] = None
+
+    @model_validator(mode='after')
+    def validate_players(self):
+        if self.playerIds:
+            if self.studentId:
+                raise ValueError('provide studentId or playerIds, not both')
+            if len(self.playerIds) < 2:
+                raise ValueError('playerIds must contain at least two players')
+            if self.groupSize is None or self.groupSize < 2:
+                raise ValueError('groupSize must be at least 2 for grouped matches')
+        elif not self.studentId:
+            raise ValueError('studentId or playerIds is required')
+        return self
 
 
 class MatchCreated(BaseModel):
@@ -143,9 +161,15 @@ class MatchCreated(BaseModel):
     questions: list[dict[str, Any]]
     pre_hints: Optional[Any] = None
     post_hints: Optional[Any] = None
+    playerIds: Optional[list[str]] = None
+
+
+class GroupMatchCreated(BaseModel):
+    groups: list[MatchCreated]
 
 
 class MatchAnswer(BaseModel):
+    studentId: Optional[str] = None
     questionId: str
     response: Any = None
     optionId: Optional[str] = None
@@ -182,6 +206,7 @@ class ResponseOut(BaseModel):
     stressTrigger: int
     hintsUsed: int
     answerTag: Optional[str] = None
+    answerTags: list[str] = Field(default_factory=list)
 
 
 class ResponsesOut(BaseModel):

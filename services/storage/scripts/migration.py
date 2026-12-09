@@ -102,6 +102,7 @@ def run_migration(host: str | None = None, user: str | None = None,
                 `QuestionID` VARCHAR(64) PRIMARY KEY,
                 `SkillClusterID` VARCHAR(64) NOT NULL,
                 `QuestionText` TEXT NOT NULL,
+                `Explanation` TEXT NOT NULL,
                 `QuestionType` VARCHAR(64) NOT NULL,
                 `Current` BOOLEAN DEFAULT TRUE,
                 INDEX `idx_questioncontent_skill` (`SkillClusterID`)
@@ -118,6 +119,7 @@ def run_migration(host: str | None = None, user: str | None = None,
                 `IsCorrect` BOOLEAN NOT NULL DEFAULT FALSE,
                 `DisplayOrder` INT DEFAULT 0,
                 `ContentGapType` VARCHAR(128) NULL,
+                `MisconceptionTag` VARCHAR(255) NULL,
                 `DistractorReadingTrap` VARCHAR(128) NULL,
                 `DistractorImpulsive` BOOLEAN DEFAULT FALSE,
                 FOREIGN KEY (`QuestionID`) REFERENCES `QuestionContent`(`QuestionID`) ON DELETE CASCADE
@@ -140,6 +142,7 @@ def run_migration(host: str | None = None, user: str | None = None,
                 `RealWorldContext` BOOLEAN DEFAULT FALSE,
                 `MultiConceptFlag` BOOLEAN DEFAULT FALSE,
                 `CognitiveLoadIndex` INT NULL,
+                `TimePressureIndex` INT NULL,
                 `LanguageChallenging` BOOLEAN DEFAULT FALSE,
                 `LanguageChallengeType` VARCHAR(128) NULL,
                 `ReasoningLevel` VARCHAR(64) NULL,
@@ -208,6 +211,22 @@ def run_migration(host: str | None = None, user: str | None = None,
                 FOREIGN KEY (`StudentID`) REFERENCES `Student`(`StudentID`) ON DELETE CASCADE,
                 FOREIGN KEY (`QuestionID`) REFERENCES `QuestionContent`(`QuestionID`) ON DELETE CASCADE,
                 FOREIGN KEY (`OptionID`) REFERENCES `Options`(`OptionID`) ON DELETE SET NULL
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+            """
+        ),
+        (
+            "ResponseAnswerTag",
+            """
+            CREATE TABLE IF NOT EXISTS `ResponseAnswerTag` (
+                `MatchID` VARCHAR(64) NOT NULL,
+                `StudentID` VARCHAR(64) NOT NULL,
+                `QuestionID` VARCHAR(64) NOT NULL,
+                `AnswerTag` VARCHAR(128) NOT NULL,
+                PRIMARY KEY (`MatchID`, `StudentID`, `QuestionID`, `AnswerTag`),
+                FOREIGN KEY (`MatchID`, `StudentID`, `QuestionID`)
+                    REFERENCES `Response`(`MatchID`, `StudentID`, `QuestionID`)
+                    ON DELETE CASCADE,
+                INDEX `idx_response_atag` (`AnswerTag`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
             """
         ),
@@ -291,6 +310,20 @@ def run_migration(host: str | None = None, user: str | None = None,
             """
         ),
 
+        (
+            "BanditContextStats",
+            """
+            CREATE TABLE IF NOT EXISTS `BanditContextStats` (
+                `ContextKey` VARCHAR(32) PRIMARY KEY,
+                `Count` INT NOT NULL DEFAULT 0,
+                `MeanReward` FLOAT NOT NULL DEFAULT 0.0,
+                `M2` FLOAT NOT NULL DEFAULT 0.0,
+                `UpdatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    ON UPDATE CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+            """
+        ),
+
         # 6. Hints Tables
         (
             "pre_hints",
@@ -314,6 +347,23 @@ def run_migration(host: str | None = None, user: str | None = None,
                 `question_id` VARCHAR(64) NOT NULL,
                 `hint_order` INT DEFAULT 0,
                 FOREIGN KEY (`question_id`) REFERENCES `QuestionContent`(`QuestionID`) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+            """
+        ),
+        (
+            "PostFeedbackCache",
+            """
+            CREATE TABLE IF NOT EXISTS `PostFeedbackCache` (
+                `CacheKey` CHAR(64) NOT NULL PRIMARY KEY,
+                `PipelineType` VARCHAR(64) NOT NULL,
+                `TemplateVersion` VARCHAR(64) NOT NULL,
+                `Model` VARCHAR(128) NOT NULL,
+                `QuestionID` VARCHAR(64) NULL,
+                `AnswerID` VARCHAR(64) NULL,
+                `PostFeedback` LONGTEXT NOT NULL,
+                `CreatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                INDEX `idx_postfeedback_pipeline` (`PipelineType`),
+                INDEX `idx_postfeedback_question` (`QuestionID`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
             """
         ),
@@ -351,6 +401,92 @@ def run_migration(host: str | None = None, user: str | None = None,
                     "ADD COLUMN `LanguageChallenging` BOOLEAN DEFAULT FALSE "
                     "AFTER `CognitiveLoadIndex`;"
                 )
+
+            cursor.execute(
+                """
+                SELECT COUNT(*) AS n FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = %s AND TABLE_NAME = 'QuestionDiagnostics'
+                  AND COLUMN_NAME = 'TimePressureIndex';
+                """,
+                (db_name,),
+            )
+            if cursor.fetchone()["n"] == 0:
+                print("Adding QuestionDiagnostics.TimePressureIndex...")
+                cursor.execute(
+                    "ALTER TABLE `QuestionDiagnostics` "
+                    "ADD COLUMN `TimePressureIndex` INT NULL "
+                    "AFTER `CognitiveLoadIndex`;"
+                )
+
+            # Explanation is mandatory on every question.
+            cursor.execute(
+                """
+                SELECT COUNT(*) AS n FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = %s AND TABLE_NAME = 'QuestionContent'
+                  AND COLUMN_NAME = 'Explanation';
+                """,
+                (db_name,),
+            )
+            if cursor.fetchone()["n"] == 0:
+                print("Adding QuestionContent.Explanation...")
+                cursor.execute(
+                    "ALTER TABLE `QuestionContent` "
+                    "ADD COLUMN `Explanation` TEXT NOT NULL "
+                    "AFTER `QuestionText`;"
+                )
+
+            # Optional misconception tag on each option.
+            cursor.execute(
+                """
+                SELECT COUNT(*) AS n FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = %s AND TABLE_NAME = 'Options'
+                  AND COLUMN_NAME = 'MisconceptionTag';
+                """,
+                (db_name,),
+            )
+            if cursor.fetchone()["n"] == 0:
+                print("Adding Options.MisconceptionTag...")
+                cursor.execute(
+                    "ALTER TABLE `Options` "
+                    "ADD COLUMN `MisconceptionTag` VARCHAR(255) NULL "
+                    "AFTER `ContentGapType`;"
+                )
+
+            # Backfill multi-valued ATags from the selected option diagnostics.
+            cursor.execute(
+                """
+                INSERT IGNORE INTO `ResponseAnswerTag`
+                    (MatchID, StudentID, QuestionID, AnswerTag)
+                SELECT r.MatchID, r.StudentID, r.QuestionID, 'Distractor_Impulsive'
+                FROM `Response` r
+                JOIN `Options` o ON o.OptionID = r.OptionID
+                WHERE r.Error = TRUE AND o.DistractorImpulsive = TRUE;
+                """
+            )
+            cursor.execute(
+                """
+                INSERT IGNORE INTO `ResponseAnswerTag`
+                    (MatchID, StudentID, QuestionID, AnswerTag)
+                SELECT r.MatchID, r.StudentID, r.QuestionID, 'Distractor_Reading_Trap'
+                FROM `Response` r
+                JOIN `Options` o ON o.OptionID = r.OptionID
+                WHERE r.Error = TRUE
+                  AND o.DistractorReadingTrap IS NOT NULL
+                  AND o.DistractorReadingTrap NOT IN ('', 'False', 'false', '0');
+                """
+            )
+            cursor.execute(
+                """
+                INSERT IGNORE INTO `ResponseAnswerTag`
+                    (MatchID, StudentID, QuestionID, AnswerTag)
+                SELECT r.MatchID, r.StudentID, r.QuestionID, o.ContentGapType
+                FROM `Response` r
+                JOIN `Options` o ON o.OptionID = r.OptionID
+                WHERE r.Error = TRUE
+                  AND o.ContentGapType IS NOT NULL
+                  AND o.ContentGapType <> 'None';
+                """
+            )
 
             cursor.execute("SHOW TABLES;")
             existing_tables = [list(row.values())[0] for row in cursor.fetchall()]

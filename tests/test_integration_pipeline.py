@@ -73,8 +73,8 @@ def test_priors_update_reaches_bandit(pipeline):
 
     match_service.update('priors_updated', {'student_id': 'S1', 'questions': ['q0', 'q1']})
 
-    assert any(len(v) > 0 for v in
-               match_service.Q_S.Bandit.rewards_by_context.values())
+    assert any(v['count'] > 0 for v in
+               match_service.Q_S.Bandit.stats_by_context.values())
 
 
 def test_full_response_loop_through_learning_analytics(pipeline):
@@ -111,3 +111,23 @@ def test_full_response_loop_through_learning_analytics(pipeline):
     assert len(kt.updated) == 2
     history = student.get_priors_history()
     assert len(history) >= 1
+
+
+def test_group_match_pipeline_builds_collective_profile(pipeline):
+    ds, _, _, analytics = pipeline
+    _seed_questions(ds)
+    for i, student_id in enumerate(('S_G1', 'S_G2', 'S_G3')):
+        ds.add_student(student_id)
+        student = ds.get_student(student_id)
+        student.update_prior('KC-BIO-01', 0.2 + i * 0.1)
+        student.add_diagnosis('working_memory')
+        student.add_diagnosis_record(
+            f't{i}', {'working_memory': -2.5 + i * 0.1}, ['working_memory'])
+
+    groups = analytics.create_group_match(['S_G1', 'S_G2', 'S_G3'], 2)
+
+    assert len(groups) == 2
+    assert sum(len(group['profile'].player_ids) for group in groups) == 3
+    assert all(group['questions'] for group in groups)
+    assert all(group['profile'].diagnoses == ('working_memory',)
+               for group in groups)

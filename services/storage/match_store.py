@@ -29,19 +29,22 @@ class MatchStore:
         self._matches: dict[str, dict[str, Any]] = {}
         self._lock = threading.Lock()
 
-    def create(self, student_id: str, questions: list[dict]) -> dict:
+    def create(self, student_id: str, questions: list[dict],
+               player_ids: list[str] | None = None) -> dict:
         match_id = new_id()
+        players = list(player_ids) if player_ids else [student_id]
         record = {
             'matchId': match_id,
             'studentId': student_id,
+            'playerIds': players,
             'status': 'in_progress',
             'questions': questions,
             'answers': [],
         }
         with self._lock:
             self._matches[match_id] = record
-        log.info("match created | match_id=%s student_id=%s questions=%d",
-                 match_id, student_id, len(questions))
+        log.info("match created | match_id=%s student_id=%s players=%d questions=%d",
+                 match_id, student_id, len(players), len(questions))
         return record
 
     def get(self, match_id: str) -> Optional[dict]:

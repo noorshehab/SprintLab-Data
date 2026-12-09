@@ -5,6 +5,7 @@ import sys
 import os
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from services.log_setup import get_logger
+from services.answer_tagging import normalize_atags
 from services.behavioral_diagnosis.behavioral_diagnosis import diagnosis
 
 log=get_logger('behavioral_diagnosis_engine')
@@ -64,7 +65,8 @@ class behavioral_diagnosis_engine:
     def build_dataframe(self, responses:list)->pd.DataFrame:
         rows = []
         for i, response in enumerate(responses):
-            _, _, q_id, response_value, _, _, response_time, stress_triggers, _, atag = response
+            _, _, q_id, _, error, _, response_time, stress_triggers, _, atags = response
+            atags = normalize_atags(atags)
             question = self.data_service.get_question(q_id)
             if isinstance(question, list):
                 question = question[0] if question else None
@@ -76,14 +78,15 @@ class behavioral_diagnosis_engine:
 
             row['question_id'] = q_id
             row['unit'] = question.get_unit()
-            row['response'] = response_value
-            row['error'] = 1 - response_value
+            row['response'] = response[3]
+            row['error'] = int(bool(error))
             row['response_time'] = response_time
             row['time_pressure_flag'] = bool(
                 getattr(question, 'time_pressure_flag', False))
             row['stress_triggers'] = stress_triggers
             row['timestamps'] = i
-            row['atag']=atag
+            row['atag'] = atags[0] if atags else None
+            row['atags'] = atags
 
             rows.append(row)
 

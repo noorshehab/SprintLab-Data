@@ -1,9 +1,9 @@
 """Repository contract for the data layer.
 
 Data_Service delegates storage to an implementation of this interface.
-InMemoryRepository ships today; SqlAlchemyRepository (PostgreSQL) is the
-target implementation - it must hydrate/convert rows <-> entities
-internally so nothing above the seam changes.
+InMemoryRepository is the test/dev reference; SqlAlchemyRepository provides
+the MySQL implementation. Each implementation hydrates/converts rows <->
+entities internally so nothing above the seam changes.
 
 Entities (services.Entities.student/question/skill) remain the currency
 of the interface, not raw row dicts.
@@ -159,6 +159,19 @@ class DataRepository(ABC):
     @abstractmethod
     def list_pre_hints(self) -> list[PreHint]: ...
 
+    #--- bandit statistics ------------------------------------------------
+    @abstractmethod
+    def get_bandit_stats(self) -> dict[str, dict[str, Any]]:
+        """Return global MAB context statistics keyed by canonical context key.
+
+        Each value has ``count``, ``mean`` and ``m2`` (sum of squared
+        deviations), the online sufficient statistics for the reward model.
+        """
+
+    @abstractmethod
+    def upsert_bandit_stats(self, stats: dict[str, dict[str, Any]]) -> None:
+        """Persist one or more global MAB context statistic rows."""
+
     #--- diagnostic thresholds -------------------------------------------
     @abstractmethod
     def get_diagnostic_thresholds(self) -> dict[str, dict[str, Any]]:
@@ -176,3 +189,21 @@ class DataRepository(ABC):
 
     @abstractmethod
     def list_post_hints(self) -> list[PostHint]: ...
+
+    #--- post-feedback cache ----------------------------------------------
+    @abstractmethod
+    def get_post_feedback(self, cache_key: str) -> dict[str, Any] | None:
+        """Return a cached generated post-feedback payload."""
+
+    @abstractmethod
+    def upsert_post_feedback(
+        self,
+        cache_key: str,
+        pipeline_type: str,
+        template_version: str,
+        model: str,
+        question_id: str | None,
+        answer_id: str | None,
+        post_feedback: dict[str, Any],
+    ) -> None:
+        """Persist a generated post-feedback payload under its cache key."""

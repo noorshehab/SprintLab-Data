@@ -55,6 +55,7 @@ def test_legacy_aliases_resolve_to_canonical_names():
     assert resolve_attribute('max_cognitive_load') == 'cognitive_load'
     assert resolve_attribute('has_image') == 'visual_dependency'
     assert resolve_attribute('bloom_types') == 'bloom_taxonomy_level'
+    assert resolve_attribute('time_pressure_score') == 'time_pressure_index'
 
 
 @pytest.fixture
@@ -69,6 +70,9 @@ def corpus_ds():
         # cognitive load spread
         dict(q_id='load1', skill_cluster_id='KC-2', cognitive_load=0.5),
         dict(q_id='load2', skill_cluster_id='KC-2', cognitive_load=2.0),
+        # normalized time pressure spread
+        dict(q_id='pace1', skill_cluster_id='KC-2', time_pressure_index=1),
+        dict(q_id='pace2', skill_cluster_id='KC-2', time_pressure_index=3),
         # visual dependency both values
         dict(q_id='vis1', skill_cluster_id='KC-3', visual_dependency=1),
         dict(q_id='vis0', skill_cluster_id='KC-3', visual_dependency=0),

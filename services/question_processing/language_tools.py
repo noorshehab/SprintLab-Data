@@ -9,8 +9,10 @@ except (ImportError, OSError):
     nlp = None
 try:
     import curriculum_vocab
+    import curriculum_vocab_ar
 except ImportError:
     from . import curriculum_vocab
+    from . import curriculum_vocab_ar
 from typing import Dict
 
 
@@ -23,6 +25,12 @@ CJK_RE = re.compile(r'[\u4E00-\u9FFF\u3400-\u4DBF]')
 EN_WORD_RE = re.compile(r"[A-Za-z0-9']+")
 #approximate arabic word split on whitespace/punct
 AR_WORD_RE = re.compile(r'[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF0-9]+')
+#tashkeel (diacritics), Quranic marks, superscript alef and tatweel
+ARABIC_DIACRITICS_RE = re.compile(r'[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]')
+#tokens for Arabic curriculum matching: Arabic letters plus Latin/digits (ATP, sp3)
+AR_SCORE_TOKEN_RE = re.compile(r'[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF0-9A-Za-z]+')
+#leading definite article
+AR_DEFINITE_ARTICLE = 'ال'
 
 
 
@@ -53,6 +61,41 @@ def vocabulary_richness(text, language='en'):
     if not tokens:
         return 0.0
     return len(set(tokens)) / len(tokens)
+
+
+def normalize_arabic(text):
+    """Normalize Arabic text for vocabulary matching.
+
+    Strips diacritics and tatweel, then unifies alef forms (أ/إ/آ -> ا),
+    ta marbuta (ة -> ه) and alef maqsura (ى -> ي).
+    """
+    if text is None:
+        return ''
+    text = ARABIC_DIACRITICS_RE.sub('', str(text))
+    text = text.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
+    text = text.replace('ة', 'ه').replace('ى', 'ي')
+    return text
+
+
+def strip_arabic_article(token):
+    """Drop a leading definite article (ال) from an Arabic token."""
+    if token.startswith(AR_DEFINITE_ARTICLE) and len(token) > 3:
+        return token[len(AR_DEFINITE_ARTICLE):]
+    return token
+
+
+def arabic_scoring_tokens(text):
+    """Normalized token sequence used to match Arabic curriculum terms.
+
+    Both the target text and the dictionary terms must pass through this
+    function so diacritics/alef variants and the definite article do not
+    prevent a match.
+    """
+    normalized = normalize_arabic(text).lower()
+    return [
+        strip_arabic_article(token)
+        for token in AR_SCORE_TOKEN_RE.findall(normalized)
+    ]
 
 
 #word lists for the language-challenge flag (configurable, extendable)
@@ -120,15 +163,52 @@ def evaluate_sentence_complexity(sent_text, threshold=60.0):
 
 class CurriculumDifficultyScorer:
 
-    def __init__(self, taxonomy: Dict[str, float]):
+    def __init__(self, taxonomy: Dict[str, float], language: str = 'en'):
         self.taxonomy = taxonomy
-        # Sort terms descending by number of tokens so 3-grams match before 2-grams, then 1-grams
-        self.sorted_terms = sorted(
-            taxonomy.keys(), key=lambda t: len(t.split()), reverse=True
-        )
+        self.language = language
+        if language == 'ar':
+            # Normalize each term exactly like the target text and keep the
+            # token tuple so matching ignores diacritics and the article ال.
+            terms = []
+            for term, weight in taxonomy.items():
+                term_tokens = arabic_scoring_tokens(term)
+                if term_tokens:
+                    terms.append((tuple(term_tokens), weight))
+            # longest phrases first so multi-word terms win over sub-terms
+            terms.sort(key=lambda item: len(item[0]), reverse=True)
+            self.sorted_terms = terms
+        else:
+            # Sort terms descending by number of tokens so 3-grams match before 2-grams, then 1-grams
+            self.sorted_terms = sorted(
+                taxonomy.keys(), key=lambda t: len(t.split()), reverse=True
+            )
+
+    def _score_arabic(self, raw_text: str) -> float:
+        token_lemmas = arabic_scoring_tokens(raw_text)
+        total_tokens = len(token_lemmas)
+        if total_tokens == 0:
+            return 0.0
+
+        occupied_indices = set()
+        total_weighted_score = 0.0
+
+        for term_tokens, weight in self.sorted_terms:
+            term_len = len(term_tokens)
+            for i in range(total_tokens - term_len + 1):
+                span_indices = set(range(i, i + term_len))
+                if span_indices & occupied_indices:
+                    continue
+                if tuple(token_lemmas[i:i + term_len]) == term_tokens:
+                    total_weighted_score += weight
+                    occupied_indices.update(span_indices)
+
+        return (total_weighted_score / total_tokens) * 100
 
     def score_text(self, raw_text: str) -> float:
         """Return the normalized curriculum-vocabulary difficulty score."""
+        if self.language == 'ar':
+            return self._score_arabic(raw_text)
+
         # Step A: Preprocess document to sequence of lemmas
         if nlp is None:
             return 0.0
@@ -186,6 +266,57 @@ def _flatten_vocab(vocab_dict):
     return flat
 
 
+def _flatten_vocab_ar(vocab_dict, weight):
+    """Flatten Arabic vocabularies whose leaves are lists of terms.
+
+    The Arabic curriculum files group terms by topic as plain lists and encode
+    the grade band in the variable name, so the weight is supplied by caller.
+    """
+    flat = {}
+    if isinstance(vocab_dict, dict):
+        for term, value in vocab_dict.items():
+            if isinstance(value, (dict, list, tuple, set)):
+                flat.update(_flatten_vocab_ar(value, weight))
+            else:
+                flat[str(term)] = value
+    elif isinstance(vocab_dict, (list, tuple, set)):
+        for term in vocab_dict:
+            flat[str(term)] = weight
+    return flat
+
+
+def _arabic_taxonomy(subject, include_middle, include_11, include_12):
+    """Build the Arabic curriculum taxonomy for a subject/grade selection."""
+    subjects = (
+        ('chemistry', 'physics', 'biology')
+        if subject == 'science'
+        else (subject,)
+    )
+    middle = curriculum_vocab_ar.BR_789_SCIENCE_VOCAB_AR
+    grade_11 = {
+        'chemistry': curriculum_vocab_ar.BR_11_CHEMISTRY_VOCABULARY_AR,
+        'physics': curriculum_vocab_ar.BR_11_PHYSICS_VOCABULARY_AR,
+        'biology': curriculum_vocab_ar.BR_11_BIOLOGY_VOCABULARY_AR,
+    }
+    grade_12 = {
+        'chemistry': curriculum_vocab_ar.BR_12_CHEMISTRY_VOCABULARY_AR,
+        'physics': curriculum_vocab_ar.BR_12_PHYSICS_VOCABULARY_AR,
+        'biology': curriculum_vocab_ar.BR_12_BIOLOGY_VOCABULARY_AR,
+    }
+
+    taxonomy = {}
+    for name in subjects:
+        if name not in grade_11:
+            continue
+        if include_middle:
+            taxonomy.update(_flatten_vocab_ar(middle.get(name, {}), 1))
+        if include_11:
+            taxonomy.update(_flatten_vocab_ar(grade_11[name], 3))
+        if include_12:
+            taxonomy.update(_flatten_vocab_ar(grade_12[name], 4))
+    return taxonomy
+
+
 def _subject_from_text(value):
     if value is None:
         return None
@@ -219,21 +350,28 @@ _TAXONOMY_CACHE = {}
 _SCORER_CACHE = {}
 
 
-def _taxonomy_for(subject, grade_band):
-    """Select the vocabulary taxonomy that matches subject and grade band."""
+def _taxonomy_for(subject, grade_band, language='en'):
+    """Select the vocabulary taxonomy that matches subject, grade and language."""
     subject = infer_subject(subject)
     grade = _grade_number(grade_band)
-    key = (subject, grade)
+    key = (subject, grade, language)
     if key in _TAXONOMY_CACHE:
         return _TAXONOMY_CACHE[key]
 
-    taxonomy = {}
     # vocabulary accumulates across grade bands: 7-9 is foundational, then
     # grade 11 and grade 12 add their subject-specific terms
     include_middle = True
     include_11 = grade is None or grade >= 11
     include_12 = grade is None or grade >= 12
 
+    if language == 'ar':
+        taxonomy = _arabic_taxonomy(
+            subject, include_middle, include_11, include_12
+        )
+        _TAXONOMY_CACHE[key] = taxonomy
+        return taxonomy
+
+    taxonomy = {}
     if subject == 'chemistry':
         if include_middle:
             taxonomy.update(_flatten_vocab(curriculum_vocab.BR_789_SCIENCE_VOCAB.get('chemistry', {})))
@@ -271,13 +409,15 @@ def _taxonomy_for(subject, grade_band):
     return taxonomy
 
 
-def _scorer_for(subject, grade_band):
+def _scorer_for(subject, grade_band, language='en'):
     subject = infer_subject(subject)
     grade = _grade_number(grade_band)
-    key = (subject, grade)
+    key = (subject, grade, language)
     if key not in _SCORER_CACHE:
-        taxonomy = _taxonomy_for(subject, grade)
-        _SCORER_CACHE[key] = CurriculumDifficultyScorer(taxonomy) if taxonomy else None
+        taxonomy = _taxonomy_for(subject, grade, language)
+        _SCORER_CACHE[key] = (
+            CurriculumDifficultyScorer(taxonomy, language) if taxonomy else None
+        )
     return _SCORER_CACHE[key]
 
 
@@ -292,11 +432,28 @@ def language_challenge_flag(text, language, grade_band, subject, curriculum):
     
     text_lower = str(text).lower()
     curr_vocab_score = 0.0
-    scorer = _scorer_for(subject, grade_band)
+    scorer = _scorer_for(subject, grade_band, language)
+    match_text = normalize_arabic(text_lower) if language == 'ar' else text_lower
+    match_tokens = arabic_scoring_tokens(text_lower) if language == 'ar' else None
 
-    neg = any(w in text_lower for w in NEGATION_WORDS.get(language, set()))
-    exc = any(w in text_lower for w in EXCEPTION_WORDS.get(language, set()))
-    indirect = any(w in text_lower for w in INDIRECT_WORDS.get(language, set()))
+    def _contains(words):
+        if language == 'ar':
+            # Token-boundary matching stops short words such as لا/بلا from
+            # matching inside unrelated words (e.g. البلاستيدة).
+            for word in words:
+                word_tokens = arabic_scoring_tokens(word)
+                if not word_tokens:
+                    continue
+                span = len(word_tokens)
+                for i in range(len(match_tokens) - span + 1):
+                    if match_tokens[i:i + span] == word_tokens:
+                        return True
+            return False
+        return any(w in match_text for w in words)
+
+    neg = _contains(NEGATION_WORDS.get(language, set()))
+    exc = _contains(EXCEPTION_WORDS.get(language, set()))
+    indirect = _contains(INDIRECT_WORDS.get(language, set()))
 
     challenge_type = []
     if neg:
@@ -305,7 +462,9 @@ def language_challenge_flag(text, language, grade_band, subject, curriculum):
         challenge_type.append('Exception')
     if indirect:
         challenge_type.append('Indirect_Phrasing')
-    if evaluate_sentence_complexity(text_lower):
+    # the spaCy dependency parser is English-only, so skip the grammatical
+    # complexity check for Arabic text
+    if language != 'ar' and evaluate_sentence_complexity(text_lower):
         challenge_type.append('Grammatical_Complexity')
 
     # Curriculum Difficulty Scoring

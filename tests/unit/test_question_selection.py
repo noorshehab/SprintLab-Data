@@ -12,6 +12,7 @@ class FakeDataService:
         self.student = student
         self.candidates = candidates
         self.requests = []
+        self.bandit_stats = {}
 
     def get_student(self, student_id):
         self.requests.append(('get_student', student_id))
@@ -32,6 +33,12 @@ class FakeDataService:
     def query(self, parameters):
         self.requests.append(('query', parameters))
         return self.candidates
+
+    def get_bandit_stats(self):
+        return {key: dict(value) for key, value in self.bandit_stats.items()}
+
+    def upsert_bandit_stats(self, stats):
+        self.bandit_stats = {key: dict(value) for key, value in stats.items()}
 
 
 @pytest.fixture
@@ -95,6 +102,43 @@ def test_get_optimal_set_empty_candidates_returns_empty_frame():
     assert result.empty
 
 
+def test_get_optimal_set_for_profile_uses_profile_priors_and_treatments():
+    from services.MatchPlayersService import MatchProfile
+
+    candidates = {
+        'q1': _make_question('q1', 'KC-1', 0.4),
+        'q2': _make_question('q2', 'KC-2', 0.7),
+    }
+    data_service = FakeDataService(None, candidates)
+    svc = Question_Selection_Service(ContextualBandit(), data_service)
+    seen = {}
+
+    def select(student_context, question_contexts):
+        seen['context'] = student_context
+        return pd.DataFrame({'q_id': ['q1', 'q2']})
+
+    svc.Bandit.select = select
+    profile = MatchProfile(
+        player_ids=('B', 'A'),
+        diagnoses=('language',),
+        priors={'KC-1': 0.2, 'KC-2': 0.8},
+    )
+    treatments = [{
+        'diagnosis_id': 'language', 'question_attribute': 'language_level',
+        'query_operator': '==', 'value': 'Q1',
+    }]
+
+    result = svc.get_optimal_set_for_profile(profile, treatments)
+
+    assert result['q_id'].tolist() == ['q1', 'q2']
+    assert seen['context'] == {'id': 'group:A,B',
+                               'priors': {'KC-1': 0.2, 'KC-2': 0.8}}
+    conditions = next(item[1] for item in data_service.requests
+                      if item[0] == 'query')
+    assert conditions == [{'Topic': 'general', 'Attribute': 'language_level',
+                           'Operator': '==', 'Threshold': 'Q1'}]
+
+
 def test_bandit_select_ranks_by_expected_reward(bandit):
     contexts = pd.DataFrame([
         {'q_id': 'q_low', 'skill_ids': ['KC-1'], 'difficulty': 0.9, 'learning': 0.9},
@@ -123,4 +167,25 @@ def test_bandit_update_accumulates_rewards_per_context(bandit):
     bandit.update({'id': 'S1', 'priors': {'KC-1': 0.5}}, contexts, rewards)
 
     key = round((1 - 0.5) * 0.5 * 0.5, 2)
-    assert sorted(bandit.rewards_by_context[key]) == [0.2, 0.6]
+    stats = bandit.stats_by_context[key]
+    assert stats['count'] == 2
+    assert stats['mean'] == pytest.approx(0.4)
+    assert stats['m2'] == pytest.approx(0.08)
+
+
+def test_bandit_update_persists_and_reloads_stats():
+    from services.Entities import student
+
+    data_service = FakeDataService(student('S1'), {})
+    contexts = pd.DataFrame([
+        {'q_id': 'q1', 'skill_ids': ['KC-1'], 'difficulty': 0.5, 'learning': 0.5},
+    ])
+
+    first = Question_Selection_Service(ContextualBandit(), data_service)
+    first.update({'id': 'S1', 'priors': {'KC-1': 0.5}}, contexts, [0.2])
+
+    assert data_service.bandit_stats
+
+    second = Question_Selection_Service(ContextualBandit(), data_service)
+    key = round((1 - 0.5) * 0.5 * 0.5, 2)
+    assert second.Bandit.stats_by_context[key]['count'] == 1

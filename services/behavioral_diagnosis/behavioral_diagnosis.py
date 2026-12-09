@@ -2,6 +2,8 @@ import numpy as np
 import pandas as pd
 import scipy.stats as stats
 
+from services.answer_tagging import DISTRACTOR_IMPULSIVE
+
 # Fallback parameters used when the DiagnosticThresholds table has no rows
 # (e.g. the in-memory test repository).  The database is the source of truth:
 # diagnosis() accepts a {diagnosis_id: row} mapping loaded by the engine.
@@ -63,7 +65,13 @@ def stress(df):
     return stress_conditions['error'].mean()/no_stress_conditions['error'].mean() if no_stress_conditions['error'].mean()>0 else np.nan
 
 def impulsiveness_ratio(df):
-    impluse_error=df[df['atag']=='Distactor_Impulsive']
+    if 'atags' in df.columns:
+        impulsive = df['atags'].apply(
+            lambda tags: isinstance(tags, (list, tuple, set))
+            and DISTRACTOR_IMPULSIVE in tags)
+    else:
+        impulsive = df['atag'] == DISTRACTOR_IMPULSIVE
+    impluse_error=df[impulsive]
     regular_error=df[df['error']==1]
     return len(impluse_error)/len(regular_error) if len(regular_error)!= 0 else np.nan
 

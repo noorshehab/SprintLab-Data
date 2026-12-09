@@ -181,6 +181,8 @@ class Option(Base):
     is_correct: Mapped[bool] = mapped_column("IsCorrect", Boolean, default=False)
     display_order: Mapped[int] = mapped_column("DisplayOrder", Integer, default=0)
     content_gap_type: Mapped[Optional[str]] = mapped_column("ContentGapType", String(128))
+    misconception_tag: Mapped[Optional[str]] = mapped_column(
+        "MisconceptionTag", String(255))
     distractor_reading_trap: Mapped[Optional[str]] = mapped_column(
         "DistractorReadingTrap", String(128))
     distractor_impulsive: Mapped[bool] = mapped_column(
@@ -193,6 +195,7 @@ class Option(Base):
         is_correct: bool = False,
         display_order: int = 0,
         content_gap_type: str | None = None,
+        misconception_tag: str | None = None,
         distractor_reading_trap: bool = False,
         distractor_impulsive: bool = False,
         prior_skill_reference: list[str] | None = None,
@@ -202,6 +205,7 @@ class Option(Base):
         self.is_correct = is_correct
         self.display_order = display_order
         self.content_gap_type = content_gap_type
+        self.misconception_tag = misconception_tag
         self.distractor_reading_trap = distractor_reading_trap
         self.distractor_impulsive = distractor_impulsive
         self.prior_skill_reference = prior_skill_reference or []
@@ -223,6 +227,8 @@ class QuestionAttributes(Base):
         "TheoreticalTime", Float)
     cognitive_load_index: Mapped[Optional[int]] = mapped_column(
         "CognitiveLoadIndex", Integer)
+    time_pressure_index: Mapped[Optional[int]] = mapped_column(
+        "TimePressureIndex", Integer)
     variables_count: Mapped[int] = mapped_column("VariablesCount", Integer, default=0)
     logical_steps: Mapped[int] = mapped_column("LogicalSteps", Integer, default=0)
     language_challenging: Mapped[bool] = mapped_column(
@@ -255,6 +261,7 @@ class QuestionAttributes(Base):
         theoretical_solving_time: float | None = None,
         dynamic_avg_time: float | None = None,
         cognitive_load_index: int | None = None,
+        time_pressure_index: int | None = None,
         variables_count: int = 0,
         logical_steps: int = 0,
         language_challenging: int = 0,
@@ -279,6 +286,7 @@ class QuestionAttributes(Base):
         self.theoretical_solving_time = theoretical_solving_time
         self.dynamic_avg_time = dynamic_avg_time
         self.cognitive_load_index = cognitive_load_index
+        self.time_pressure_index = time_pressure_index
         self.variables_count = variables_count
         self.logical_steps = logical_steps
         self.language_challenging = language_challenging
@@ -315,6 +323,7 @@ class QuestionAttributes(Base):
                 "variables_count": self.variables_count,
                 "logical_steps": self.logical_steps,
                 "cognitive_load_index": self.cognitive_load_index,
+                "time_pressure_index": self.time_pressure_index,
                 "reasoning_level": self.reasoning_level,
                 "language_level": self.language_level,
                 "language_challenge_type": self.language_challenge_type,
@@ -332,6 +341,7 @@ class Question(Base):
     skill_cluster_id: Mapped[Optional[str]] = mapped_column(
         "SkillClusterID", String(64))
     question_text: Mapped[str] = mapped_column("QuestionText", String)
+    explanation: Mapped[str] = mapped_column("Explanation", String)
     question_type: Mapped[str] = mapped_column("QuestionType", String(64), default="")
     current: Mapped[bool] = mapped_column("Current", Boolean, default=True)
 
@@ -340,6 +350,7 @@ class Question(Base):
         q_id: str = "",
         question_type: str = "",
         question_text: str = "",
+        explanation: str = "",
         question_media_url: str | None = None,
         question_language: str | None = None,
         language: str = "en",
@@ -365,6 +376,7 @@ class Question(Base):
         self.time_pressure_flag = kwargs.get('time_pressure_flag', False)
         self.question_type = question_type
         self.question_text = question_text
+        self.explanation = explanation
         self.question_media_url = question_media_url
         self.question_language = question_language or language
         self.language = self.question_language
@@ -402,8 +414,8 @@ class Question(Base):
         attr_fields = {
             "difficulty_level", "bloom_taxonomy_level", "population_difficulty",
             "discrimination_index", "time_allowed", "theoretical_solving_time",
-            "dynamic_avg_time", "cognitive_load_index", "variables_count",
-            "logical_steps", "language_challenging", "language_challenge_type",
+            "dynamic_avg_time", "cognitive_load_index", "time_pressure_index",
+            "variables_count", "logical_steps", "language_challenging", "language_challenge_type",
             "trick_question", "visual_dependency", "real_world_context",
             "multi_concept_flag", "cognitive_load", "language_level",
             "reasoning_level", "theoretical_time", "p_t", "p_s", "p_g",
@@ -702,6 +714,38 @@ class StudentDiagnostic(Base):
         return f"StudentDiagnostic(s={self.student_id!r}, d={self.diagnosis_id!r}, delta={self.delta})"
 
 
+class BanditContextStat(Base):
+    """Global MAB reward statistics for one predicted-reward context bucket.
+
+    The bandit is global (not per student), so this table has no StudentID.
+    Count/MeanReward/M2 are the online mean/variance accumulators.
+    """
+    __tablename__ = "BanditContextStats"
+    context_key: Mapped[str] = mapped_column("ContextKey", String(32), primary_key=True)
+    count: Mapped[int] = mapped_column("Count", Integer, default=0)
+    mean_reward: Mapped[float] = mapped_column("MeanReward", Float, default=0.0)
+    m2: Mapped[float] = mapped_column("M2", Float, default=0.0)
+    updated_at: Mapped[Optional[str]] = mapped_column("UpdatedAt", String(50))
+
+    def __init__(
+        self,
+        context_key: str = "",
+        count: int = 0,
+        mean_reward: float = 0.0,
+        m2: float = 0.0,
+        updated_at: str | None = None,
+    ) -> None:
+        self.context_key = context_key
+        self.count = count
+        self.mean_reward = mean_reward
+        self.m2 = m2
+        self.updated_at = updated_at
+
+    def __repr__(self) -> str:
+        return (f"BanditContextStat(key={self.context_key!r}, "
+                f"count={self.count}, mean={self.mean_reward})")
+
+
 class Student(Base):
     __tablename__ = "Student"
     student_id: Mapped[str] = mapped_column("StudentID", String(64), primary_key=True)
@@ -744,7 +788,7 @@ class Student(Base):
         time: float | None,
         stress_triggers: list | int | None,
         hints_used: int,
-        atag: str | None,
+        atag: list[str] | str | None,
     ) -> None:
         self.responses.append((match_id, date, q_id, response, error, timeout, time, stress_triggers, hints_used, atag))
 

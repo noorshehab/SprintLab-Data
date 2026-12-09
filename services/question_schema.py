@@ -31,6 +31,7 @@ FIELD_ALIASES: dict = {
     'language_level':       ['lang_difficulty', 'language_quartile', 'lang_level'],
     'cognitive_load':       ['max_cognitive_load', 'wm_score', 'working_memory_load'],
     'cognitive_load_index': ['load_index'],
+    'time_pressure_index':  ['time_pressure_score', 'pace_index'],
     'visual_dependency':    ['has_image', 'image_dependency'],
     'bloom_taxonomy_level': ['bloom_types', 'bloom_level'],
     'time_pressure_flag':   ['time_pressure'],

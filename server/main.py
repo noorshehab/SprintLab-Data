@@ -16,8 +16,8 @@ from server import dto, pipelines
 from server.schemas import (
     AnswerAccepted, BatchResult, ContentGapsOut, CurriculumCreated,
     DiagnosesHistoryOut, DiagnosesOut, DiagnosticsAccepted, DiagnosticsRun,
-    DiagnosticsStatus, HintsOut, MatchAnswer, MatchCompleteResult, MatchCreate,
-    MatchCreated, PriorsHistoryOut, PriorsOut, QuestionBatch, QuestionQueryIn,
+    DiagnosticsStatus, GroupMatchCreated, HintsOut, MatchAnswer, MatchCompleteResult,
+    MatchCreate, MatchCreated, PriorsHistoryOut, PriorsOut, QuestionBatch, QuestionQueryIn,
     QuestionsOut, QuestionsQuery, ResponseCountOut, ResponsesOut, SkillIn,
     StudentCreated, StudentIn, TreatmentRow, TreatmentsIn, TreatmentsOut,
     UnitIn, LessonIn, LearningObjectiveIn,
@@ -125,9 +125,32 @@ def diagnostics_status(job_id: str):
 
 #--- matches ------------------------------------------------------------
 
-@app.post('/matches', status_code=201, response_model=MatchCreated)
+@app.post('/matches', status_code=201, response_model=MatchCreated | GroupMatchCreated)
 def create_match(body: MatchCreate):
     rt = _rt()
+    if body.playerIds:
+        for player_id in body.playerIds:
+            if rt['data_service'].get_student(player_id) is None:
+                raise HTTPException(404, f'student {player_id} not found')
+        groups = rt['analytics'].create_group_match(body.playerIds, body.groupSize)
+        created = []
+        for group in groups:
+            profile = group['profile']
+            questions = group['questions']
+            match = rt['match_store'].create(
+                profile.player_ids[0], dto.match_questions_dto(questions),
+                player_ids=list(profile.player_ids))
+            rt['analytics'].data_service.create_match(
+                match['matchId'], 'match', len(profile.player_ids))
+            created.append({
+                'matchId': match['matchId'],
+                'playerIds': list(profile.player_ids),
+                'questions': match['questions'],
+                'pre_hints': [dto.hint_dto(h) for h in group['pre_hints']],
+                'post_hints': group['post_hints'],
+            })
+        return {'groups': created}
+
     if rt['data_service'].get_student(body.studentId) is None:
         raise HTTPException(404, f'student {body.studentId} not found')
     questions, pre_hints, post_hints = rt['analytics'].create_match(body.studentId)
@@ -143,6 +166,7 @@ def create_match(body: MatchCreate):
 def append_answer(match_id: str, body: MatchAnswer):
     rt = _rt()
     updated = rt['match_store'].append_answer(match_id, {
+        'studentId': body.studentId,
         'questionId': body.questionId,
         'response': body.response,
         'optionId': body.optionId,

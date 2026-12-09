@@ -1,8 +1,8 @@
 """Data_Service - thin facade over a DataRepository.
 
 Owns the public surface every service already codes against; storage
-mechanics live in the injected repository (default: InMemoryRepository).
-Swap in SqlAlchemyRepository later without changing any caller.
+mechanics live in the injected repository (default: InMemoryRepository,
+or SqlAlchemyRepository when STORAGE_MODE=mysql).
 
 Singleton pattern retained for the process-wide instance.
 """
@@ -92,6 +92,7 @@ class Data_Service(metaclass=SigletonMeta):
                     'Question_Language': [getattr(q, 'language', None) or 'en'],
                     'variables_count': [getattr(q, 'variables_count', 0) or 0],
                     'logical_steps': [getattr(q, 'logical_steps', 0) or 0],
+                    'theoretical_time': [getattr(q, 'theoretical_time', None)],
                     'bloom_taxonomy_level': [getattr(q, 'bloom_taxonomy_level', None)],
                     'subject': [kwargs.get('subject') or getattr(q, 'subject', None)],
                     'grade_band': [
@@ -121,6 +122,7 @@ class Data_Service(metaclass=SigletonMeta):
                     'cognitive_load': 0.0,
                     'cognitive_load_index': 0,
                     'theoretical_time': 0.0,
+                    'time_pressure_index': 1,
                     'language_challenging': 0,
                     'language_challenge_type': None,
                     'p_g': 0.0,
@@ -252,6 +254,12 @@ class Data_Service(metaclass=SigletonMeta):
     def get_diagnostic_thresholds(self) -> dict[str, dict]:
         return self.repository.get_diagnostic_thresholds()
 
+    def get_bandit_stats(self) -> dict[str, dict]:
+        return self.repository.get_bandit_stats()
+
+    def upsert_bandit_stats(self, stats: dict[str, dict]) -> None:
+        self.repository.upsert_bandit_stats(stats)
+
     def add_post_hint(self, post_hint: PostHint) -> None:
         self.repository.add_post_hint(post_hint)
 
@@ -263,6 +271,23 @@ class Data_Service(metaclass=SigletonMeta):
 
     def list_post_hints(self) -> list[PostHint]:
         return self.repository.list_post_hints()
+
+    def get_post_feedback(self, cache_key: str) -> dict | None:
+        return self.repository.get_post_feedback(cache_key)
+
+    def upsert_post_feedback(
+        self,
+        cache_key: str,
+        pipeline_type: str,
+        template_version: str,
+        model: str,
+        question_id: str | None,
+        answer_id: str | None,
+        post_feedback: dict,
+    ) -> None:
+        self.repository.upsert_post_feedback(
+            cache_key, pipeline_type, template_version, model,
+            question_id, answer_id, post_feedback)
 
     #--- query ----------------------------------------------------------
     def query(self, parameters: list | dict) -> dict:

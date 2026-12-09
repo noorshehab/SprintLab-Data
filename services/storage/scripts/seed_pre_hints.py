@@ -7,7 +7,7 @@ hint_id.
 import argparse
 
 try:
-    from .db_config import add_arguments, config_from_namespace
+    from db_config import add_arguments, config_from_namespace
 except ImportError:  # direct script execution
     from db_config import add_arguments, config_from_namespace
 
@@ -43,7 +43,7 @@ PRE_HINTS = [
 def seed_pre_hints(host: str | None = None, user: str | None = None,
                    password: str | None = None, port: int | str | None = None,
                    db_name: str | None = None):
-    cfg = DBConfig.from_values(
+    cfg = config_from_namespace(
         host=host, user=user, password=password, port=port, db_name=db_name)
 
     print(f"Connecting to MySQL at {cfg.host}:{cfg.port}/{cfg.db_name}...")

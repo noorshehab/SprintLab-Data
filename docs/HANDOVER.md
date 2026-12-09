@@ -30,7 +30,7 @@ services/                  domain layer (no HTTP)
   data_ingestion/          file loading + entity population from CSVs
 server/                    FastAPI app (routes + pipelines + stores)
 demo/                      single-student interactive frontend demo
-tests/                     115 tests (see docs/testing.md)
+tests/                     117 tests (see docs/testing.md)
 docs/                      you are here
 scripts/generate.py        test student profiles used by tests & demo
 ```
@@ -39,7 +39,7 @@ scripts/generate.py        test student profiles used by tests & demo
 
 ```bash
 # all commands assume repo root; venv is Windows-layout (Scripts/, not bin/)
-./.venv/Scripts/python.exe -m pytest tests/ -v        # 115 tests
+./.venv/Scripts/python.exe -m pytest tests/ -v        # 117 tests
 ./.venv/Scripts/python.exe -m uvicorn server.main:app --port 8000   # API
 ./.venv/Scripts/python.exe -m uvicorn demo.app:app --port 8500      # demo UI
 ```
@@ -51,6 +51,6 @@ Open http://localhost:8000/docs for the API's OpenAPI page once running.
 1. [architecture.md](architecture.md) — how the pieces connect
 2. [components.md](components.md) — what each module computes and guarantees
 3. [api.md](api.md) — the HTTP surface
-4. [testing.md](testing.md) — what the 115 tests guard and how to run them
+4. [testing.md](testing.md) — what the 117 tests guard and how to run them
 5. [demo.md](demo.md) — the interactive demo
 6. [operations.md](operations.md) — env vars, limits, Postgres/vector-DB roadmap

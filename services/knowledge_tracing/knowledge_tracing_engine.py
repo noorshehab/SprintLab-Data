@@ -8,6 +8,7 @@ import sys
 import os
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from services.log_setup import get_logger
+from services.answer_tagging import normalize_atags
 from services.knowledge_tracing.BKT import next_response,update_prior
 from collections import Counter, defaultdict
 from math import ceil
@@ -63,15 +64,16 @@ class knowledge_tracing_engine:
         priors = self._get_priors(student_id)
 
         log.info("calibrate_priors | student_id=%s responses=%d",student_id,len(responses))
-        for _, _, q_id, response, *_ in responses:
+        for _, _, q_id, _, error, *_ in responses:
             question = self._get_question(q_id)
             if not question:
                 continue
+            correct = not bool(error)
             for kc_id in question.get_skills():
                 prior = priors.get(kc_id, 0.5)
-                if response:  # correct
+                if correct:
                     new_prior = prior * direct_correct_multiplier
-                else:         # incorrect
+                else:
                     new_prior = prior * direct_incorrect_multiplier
 
                 new_prior = max(0.01, min(0.99, new_prior))
@@ -84,7 +86,7 @@ class knowledge_tracing_engine:
                 skill = self.data_service.get_skill(kc_id)
                 if skill:
                     for sk in skill.get_similar():
-                        if response:
+                        if correct:
                             adjusted = prior * similar_correct_multiplier
                         else:
                             adjusted = prior * similar_incorrect_multiplier
@@ -206,8 +208,7 @@ class knowledge_tracing_engine:
                 stats["bloom_totals"][bloom] += 1
                 if not correct:
                     stats["bloom_errors"][bloom] += 1
-                    if atag:
-                        stats["error_atags"].append(atag)
+                    stats["error_atags"].extend(normalize_atags(atag))
                 if lesson_id:
                     stats["lesson_ids"].add(lesson_id)
 

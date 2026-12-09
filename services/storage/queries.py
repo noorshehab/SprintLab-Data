@@ -16,6 +16,7 @@ ATTRIBUTE_COLUMN_MAP = {
     "language_level": "qd.LanguageLevel",
     "cognitive_load": "qd.CognitiveLoadIndex",
     "cognitive_load_index": "qd.CognitiveLoadIndex",
+    "time_pressure_index": "qd.TimePressureIndex",
     "language_challenging": "qd.LanguageChallenging",
     "language_challenge": "qd.LanguageChallenging",
     "bloom_taxonomy_level": "qd.BloomTax",
@@ -47,11 +48,12 @@ OPERATOR_MAP = {
 }
 
 _QUESTION_SELECT = """
-    SELECT qc.QuestionID, qc.SkillClusterID, qc.QuestionText, qc.QuestionType,
+    SELECT qc.QuestionID, qc.SkillClusterID, qc.QuestionText, qc.Explanation,
+           qc.QuestionType,
            qd.BloomTax, qd.TheoreticalTime, qd.VariablesCount, qd.LogicalSteps,
            qd.TrickQuestion, qd.VisualDependancy, qd.RealWorldContext,
-           qd.MultiConceptFlag, qd.CognitiveLoadIndex, qd.LanguageChallenging,
-           qd.LanguageChallengeType,
+           qd.MultiConceptFlag, qd.CognitiveLoadIndex, qd.TimePressureIndex,
+           qd.LanguageChallenging, qd.LanguageChallengeType,
            qd.ReasoningLevel, qd.LanguageLevel, qd.DifficultyLevel,
            qd.p_g, qd.p_t, qd.p_s
     FROM QuestionContent qc
@@ -227,7 +229,8 @@ class QueryBuilder:
     def build_get_options(self, q_ids: list[str]) -> tuple[TextClause, dict[str, Any]]:
         sql = text("""
             SELECT OptionID, QuestionID, OptionText, IsCorrect, DisplayOrder,
-                   ContentGapType, DistractorReadingTrap, DistractorImpulsive
+                   ContentGapType, MisconceptionTag, DistractorReadingTrap,
+                   DistractorImpulsive
             FROM Options
             WHERE QuestionID IN :q_ids
             ORDER BY QuestionID, DisplayOrder, OptionID;
@@ -253,14 +256,17 @@ class QueryBuilder:
     def build_insert_question_content(self, q) -> tuple[TextClause, dict[str, Any]]:
         sql = text("""
             INSERT IGNORE INTO QuestionContent
-                (QuestionID, SkillClusterID, QuestionText, QuestionType, Current)
+                (QuestionID, SkillClusterID, QuestionText, Explanation,
+                 QuestionType, Current)
             VALUES
-                (:q_id, :skill_cluster_id, :question_text, :question_type, TRUE);
+                (:q_id, :skill_cluster_id, :question_text, :explanation,
+                 :question_type, TRUE);
         """)
         return sql, {
             "q_id": q.q_id,
             "skill_cluster_id": q.skill_cluster_id,
             "question_text": q.question_text,
+            "explanation": q.explanation,
             "question_type": q.question_type,
         }
 
@@ -268,15 +274,17 @@ class QueryBuilder:
         sql = text("""
             INSERT INTO Options
                 (OptionID, QuestionID, OptionText, IsCorrect, DisplayOrder,
-                 ContentGapType, DistractorReadingTrap, DistractorImpulsive)
+                 ContentGapType, MisconceptionTag, DistractorReadingTrap,
+                 DistractorImpulsive)
             VALUES
                 (:option_id, :question_id, :option_text, :is_correct, :display_order,
-                 :content_gap_type, :reading_trap, :impulsive)
+                 :content_gap_type, :misconception_tag, :reading_trap, :impulsive)
             ON DUPLICATE KEY UPDATE
                 OptionText = VALUES(OptionText),
                 IsCorrect = VALUES(IsCorrect),
                 DisplayOrder = VALUES(DisplayOrder),
                 ContentGapType = VALUES(ContentGapType),
+                MisconceptionTag = VALUES(MisconceptionTag),
                 DistractorReadingTrap = VALUES(DistractorReadingTrap),
                 DistractorImpulsive = VALUES(DistractorImpulsive);
         """)
@@ -287,6 +295,7 @@ class QueryBuilder:
             "is_correct": bool(opt.is_correct),
             "display_order": opt.display_order,
             "content_gap_type": opt.content_gap_type,
+            "misconception_tag": opt.misconception_tag,
             "reading_trap": str(opt.distractor_reading_trap) if opt.distractor_reading_trap is not None else None,
             "impulsive": bool(opt.distractor_impulsive),
         }
@@ -305,12 +314,14 @@ class QueryBuilder:
                 DiagnosticsVersion, QuestionID, BloomTax, TheoreticalTime,
                 VariablesCount, LogicalSteps, TrickQuestion, VisualDependancy,
                 RealWorldContext,                 MultiConceptFlag, CognitiveLoadIndex,
+                TimePressureIndex,
                 LanguageChallenging, LanguageChallengeType, ReasoningLevel, LanguageLevel,
                 DifficultyLevel, p_g, p_t, p_s, ValidFrom, ValidTo, Current
             ) VALUES (
                 UUID(), :q_id, :bloom_tax, :theoretical_time,
                 :variables_count, :logical_steps, :trick_question, :visual_dependancy,
                 :real_world_context, :multi_concept_flag, :cognitive_load_index,
+                :time_pressure_index,
                 :language_challenging, :language_challenge_type, :reasoning_level, :language_level,
                 :difficulty_level, :p_g, :p_t, :p_s, UTC_TIMESTAMP(), NULL, TRUE
             );
@@ -327,6 +338,8 @@ class QueryBuilder:
             "real_world_context": attributes.get("real_world_context", False),
             "multi_concept_flag": attributes.get("multi_concept_flag", False),
             "cognitive_load_index": attributes.get("cognitive_load_index", attributes.get("cognitive_load")),
+            "time_pressure_index": attributes.get(
+                "time_pressure_index", attributes.get("time_pressure_score")),
             "language_challenging": bool(attributes.get("language_challenging")),
             "language_challenge_type": attributes.get("language_challenge_type"),
             "reasoning_level": attributes.get("reasoning_level"),
@@ -448,6 +461,47 @@ class QueryBuilder:
             "hints_used": hints_used,
         }
         return sql, params
+
+    def build_delete_response_atags(
+        self, match_id: str, student_id: str, question_id: str
+    ) -> tuple[TextClause, dict[str, Any]]:
+        sql = text("""
+            DELETE FROM ResponseAnswerTag
+            WHERE MatchID = :match_id
+              AND StudentID = :student_id
+              AND QuestionID = :question_id;
+        """)
+        return sql, {
+            "match_id": match_id,
+            "student_id": student_id,
+            "question_id": question_id,
+        }
+
+    def build_insert_response_atag(
+        self, match_id: str, student_id: str, question_id: str, answer_tag: str
+    ) -> tuple[TextClause, dict[str, Any]]:
+        sql = text("""
+            INSERT IGNORE INTO ResponseAnswerTag (
+                MatchID, StudentID, QuestionID, AnswerTag
+            ) VALUES (
+                :match_id, :student_id, :question_id, :answer_tag
+            );
+        """)
+        return sql, {
+            "match_id": match_id,
+            "student_id": student_id,
+            "question_id": question_id,
+            "answer_tag": answer_tag,
+        }
+
+    def build_get_response_atags(self, student_id: str) -> tuple[TextClause, dict[str, Any]]:
+        sql = text("""
+            SELECT MatchID, QuestionID, AnswerTag
+            FROM ResponseAnswerTag
+            WHERE StudentID = :student_id
+            ORDER BY MatchID, QuestionID, AnswerTag;
+        """)
+        return sql, {"student_id": student_id}
 
     def build_add_diagnosis(
         self, student_id: str, diagnosis_id: str, delta: float = 0.0
@@ -639,6 +693,26 @@ class QueryBuilder:
             ORDER BY DiagnosisID;
         """)
 
+    #--- bandit statistics ------------------------------------------------
+    def build_get_bandit_stats(self) -> TextClause:
+        return text("""
+            SELECT ContextKey, `Count`, MeanReward, M2
+            FROM BanditContextStats
+            ORDER BY ContextKey;
+        """)
+
+    def build_upsert_bandit_stat(self) -> TextClause:
+        return text("""
+            INSERT INTO BanditContextStats
+                (ContextKey, `Count`, MeanReward, M2, UpdatedAt)
+            VALUES (:context_key, :count, :mean_reward, :m2, UTC_TIMESTAMP())
+            ON DUPLICATE KEY UPDATE
+                `Count` = VALUES(`Count`),
+                MeanReward = VALUES(MeanReward),
+                M2 = VALUES(M2),
+                UpdatedAt = UTC_TIMESTAMP();
+        """)
+
     def build_get_post_hint(self, hint_id: str) -> Select:
         return select(PostHint).where(PostHint.hint_id == hint_id)
 
@@ -647,3 +721,24 @@ class QueryBuilder:
 
     def build_list_post_hints(self) -> Select:
         return select(PostHint)
+
+    #--- post-feedback cache ----------------------------------------------
+    def build_get_post_feedback(self, cache_key: str) -> TextClause:
+        return text("""
+            SELECT CacheKey, PipelineType, TemplateVersion, Model,
+                   QuestionID, AnswerID, PostFeedback
+            FROM PostFeedbackCache
+            WHERE CacheKey = :cache_key;
+        """)
+
+    def build_upsert_post_feedback(self) -> TextClause:
+        return text("""
+            INSERT INTO PostFeedbackCache
+                (CacheKey, PipelineType, TemplateVersion, Model,
+                 QuestionID, AnswerID, PostFeedback, CreatedAt)
+            VALUES
+                (:cache_key, :pipeline_type, :template_version, :model,
+                 :question_id, :answer_id, :post_feedback, UTC_TIMESTAMP())
+            ON DUPLICATE KEY UPDATE
+                PostFeedback = VALUES(PostFeedback);
+        """)

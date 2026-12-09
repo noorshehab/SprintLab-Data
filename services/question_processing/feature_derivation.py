@@ -91,6 +91,17 @@ def derive_cognitive_load_index(variables_count, bloom_tax):
     return np.rint(scaled).astype(int)
 
 
+def derive_time_pressure_index(logical_steps, theoretical_time):
+    """Time-pressure index, integer 1-5, from logical steps per second."""
+    steps = pd.to_numeric(pd.Series(logical_steps), errors='coerce').fillna(0)
+    seconds = pd.to_numeric(pd.Series(theoretical_time), errors='coerce')
+    fallback = derive_theoretical_time(steps)
+    seconds = seconds.where(seconds.notna() & (seconds > 0), fallback)
+    pace = steps / seconds.clip(lower=1)
+    scaled = _minmax(pace) * 4 + 1
+    return np.rint(scaled).astype(int)
+
+
 def _safe_quartile(series, q=4):
     """Quartile labels, falling back to all-Q1 when the score is constant."""
     s = pd.to_numeric(series, errors='coerce')
@@ -230,6 +241,14 @@ def derive_features(df, text_col=None, language_col='Question_Language'):
     )
     out['reasoning_level'] = derive_reasoning_level(out['logical_steps'], bloom)
     out['cognitive_load_index'] = derive_cognitive_load_index(out['variables_count'], bloom)
-    out['theoretical_time'] = derive_theoretical_time(out['logical_steps'])
+    derived_time = derive_theoretical_time(out['logical_steps'])
+    if 'theoretical_time' in out.columns:
+        explicit_time = pd.to_numeric(out['theoretical_time'], errors='coerce')
+        out['theoretical_time'] = explicit_time.where(
+            explicit_time.notna() & (explicit_time > 0), derived_time)
+    else:
+        out['theoretical_time'] = derived_time
+    out['time_pressure_index'] = derive_time_pressure_index(
+        out['logical_steps'], out['theoretical_time'])
 
     return out

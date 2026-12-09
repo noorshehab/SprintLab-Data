@@ -7,16 +7,24 @@ from services.Data_service import Data_Service
 from services.question_bandit.Question_Selection_service import Question_Selection_Service
 from services.question_bandit.context import build_question_context
 from services.Interfaces import Subscriber
+from services.post_feedback.Post_Feedback import Post_Feedback
+from services.MatchPlayersService import MatchPlayersService
+from services.Treatment_service import Treatment_Service
 from services.treatment_schema import INTERLEAVE_ATTRIBUTE, ATTENTION_CREEP_ATTRIBUTE
 
 log=get_logger('Match_Service')
 
 class Match_Service(Subscriber):
-    def __init__(self,Q_S:Question_Selection_Service,D_S:Data_Service)->None:
+    def __init__(self,Q_S:Question_Selection_Service,D_S:Data_Service,
+                 post_feedback:Post_Feedback|None=None,
+                 match_players:MatchPlayersService|None=None)->None:
         self.Q_S=Q_S
         self.D_S=D_S
-        log.info("constructed Match_Service | selection=%s data=%s",
-                 type(Q_S).__name__,type(D_S).__name__)
+        self.post_feedback=post_feedback or Post_Feedback(D_S)
+        self.match_players=match_players or MatchPlayersService(D_S)
+        log.info("constructed Match_Service | selection=%s data=%s post_feedback=%s match_players=%s",
+                 type(Q_S).__name__,type(D_S).__name__,
+                 self.post_feedback.enabled,type(self.match_players).__name__)
 
     def update(self, event:str, event_data:dict)->None:
         # event_data: {'student_id': sid, 'questions': [qid1, qid2, ...]}
@@ -62,7 +70,50 @@ class Match_Service(Subscriber):
         if not student:
             return [], [], []
         diagnoses=self.D_S.get_diagnoses(student_id)
+        pre_hints=self._pre_hints(diagnoses)
+        questions=self._build_questions(ideal_set)
+        treatments=self.D_S.get_treatments(student_id)
+        questions, order_applied=self._apply_order(questions, treatments)
 
+        post_hints = self.post_feedback.generate(
+            student_id, [item['q'] for item in questions], diagnoses)
+
+        log.info("set_match | student_id=%s candidates=%d returned=%d diagnoses=%s order=%s post_hints=%d",
+                 student_id,len(ideal_set),len(questions),diagnoses,order_applied,
+                 len(post_hints))
+        return questions, pre_hints, post_hints
+
+    def set_match_for_profile(self, profile)->tuple[list, list, list]:
+        treatments = Treatment_Service(self.D_S).build_plan_for_profile(profile)
+        ideal_set = self.Q_S.get_optimal_set_for_profile(profile, treatments)
+        diagnoses = list(profile.diagnoses)
+        pre_hints = self._pre_hints(diagnoses)
+        questions = self._build_questions(ideal_set)
+        questions, order_applied = self._apply_order(questions, treatments)
+        context_id = self._profile_key(profile)
+        post_hints = self.post_feedback.generate(
+            context_id, [item['q'] for item in questions], diagnoses)
+
+        log.info("set_match_for_profile | players=%s candidates=%d returned=%d diagnoses=%s order=%s post_hints=%d",
+                 list(profile.player_ids),len(ideal_set),len(questions),diagnoses,
+                 order_applied,len(post_hints))
+        return questions, pre_hints, post_hints
+
+    def set_group_matches(self, player_ids: list[str], group_size: int) -> list[dict]:
+        results = []
+        for profile in self.match_players.match_players(player_ids, group_size):
+            questions, pre_hints, post_hints = self.set_match_for_profile(profile)
+            results.append({
+                'profile': profile,
+                'questions': questions,
+                'pre_hints': pre_hints,
+                'post_hints': post_hints,
+            })
+        log.info("set_group_matches | players=%d groups=%d group_size=%d",
+                 len(player_ids), len(results), group_size)
+        return results
+
+    def _pre_hints(self, diagnoses) -> list:
         pre_hints=[]
         seen_hints=set()
         for diagnosis_id in diagnoses:
@@ -70,8 +121,9 @@ class Match_Service(Subscriber):
                 if hint.hint_id not in seen_hints:
                     seen_hints.add(hint.hint_id)
                     pre_hints.append(hint)
+        return pre_hints
 
-        #fetch all selected questions at once
+    def _build_questions(self, ideal_set) -> list:
         q_objs=self.D_S.get_question(ideal_set['q_id'].tolist())
         questions=[]
         for q in q_objs:
@@ -80,13 +132,9 @@ class Match_Service(Subscriber):
                                   'unit':q.get_unit(),
                                   'skill_cluster_id':getattr(q,'skill_cluster_id',None),
                                   'lesson_id':getattr(q,'lesson_id',None)})
+        return questions
 
-
-        #diagnosis-driven serving order, one helper per treatment:
-        #flexibility blocks/interleaves the pool, then attention_span
-        #re-orders within blocks (flexibility stays second-to-last) or the full pool
-        treatments=self.D_S.get_treatments(student_id)
-        
+    def _apply_order(self, questions, treatments):
         order_applied:str='none'
         if self._get_treatment_value(treatments, 'flexibility', INTERLEAVE_ATTRIBUTE) is not None:
             questions, blocks = self._treat_flexibility(questions, treatments)
@@ -97,10 +145,11 @@ class Match_Service(Subscriber):
         elif self._get_treatment_value(treatments, 'attention_span', ATTENTION_CREEP_ATTRIBUTE) is not None:
             questions = self._treat_attention_span(questions, treatments)
             order_applied=f'attention_span:creep_{self._get_treatment_value(treatments, "attention_span", ATTENTION_CREEP_ATTRIBUTE, 0)}'
+        return questions, order_applied
 
-        log.info("set_match | student_id=%s candidates=%d returned=%d diagnoses=%s order=%s",
-                 student_id,len(ideal_set),len(questions),diagnoses,order_applied)
-        return questions, pre_hints, []
+    @staticmethod
+    def _profile_key(profile) -> str:
+        return 'group:' + ','.join(sorted(profile.player_ids))
 
     #--- per-treatment implementation helpers ------------------------------
     def _get_treatment_value(self, treatments, diagnosis_id, attribute, default=None):
@@ -209,16 +258,20 @@ class Match_Service(Subscriber):
         def hard_first(items):
             return sorted(items, key=lambda item: item.get('difficulty') or 0, reverse=True)
 
+        def creep(ordered):
+            if level <= 0 or len(ordered) <= level:
+                return ordered
+            head = ordered[:level]
+            rest = ordered[level:]
+            insert_at = min(len(rest), level)
+            return rest[:insert_at] + head + rest[insert_at:]
+
         if blocks:
             blocked = {id(item) for block in blocks for item in block}
-            out = [item for block in blocks for item in hard_first(block)]
+            out = []
+            for block in blocks:
+                out.extend(creep(hard_first(block)))
             #questions in no block (random pool) keep their serving order
             out.extend(item for item in questions if id(item) not in blocked)
             return out
-        ordered = hard_first(questions)
-        if level <= 0 or len(ordered) <= level:
-            return ordered
-        head = ordered[:level]
-        rest = ordered[level:]
-        insert_at = min(len(rest), level)
-        return rest[:insert_at] + head + rest[insert_at:]
+        return creep(hard_first(questions))

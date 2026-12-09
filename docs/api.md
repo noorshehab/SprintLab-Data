@@ -17,11 +17,11 @@ Services receive their dependencies directly; there is no mediator.
 |---|---|---|---|
 | `POST /diagnostics/run` | `{studentId, Answers:[{questionId, response, responseTimeSeconds, stressTrigger?, answerTag?}]}` | **202** `{jobId, status:"processing"}` | Background task calls `LearningAnalytics.run_diagnostics`: absorbs answers, runs KT calibrate+update and content gaps, then forces BD diagnosis and sets/updates treatment rows. Explicitly bypasses the 100/10 gates |
 | `GET /diagnostics/{jobId}` | — | `{status: processing\|completed\|failed, result: {priorsWritten, treatmentPlanWritten}}` | JobStore lookup; 404 for unknown ids |
-| `POST /matches` | `{studentId}` | **201** `{matchId, questions:[{question:{...}, difficulty, unit}]}` | Creates a match record (`status:"in_progress"`), calls `Match_Service.set_match` |
-| `POST /matches/{id}/answers` | `{questionId, response, responseTimeSeconds, stressTrigger?, answerTag?}` | 200 `{accepted:true}` | Appends to the stored match; 404 unknown match |
+| `POST /matches` | `{studentId}` or `{playerIds:[...], groupSize:m}` | **201** single `{matchId, questions}` or grouped `{groups:[{matchId, playerIds, questions, ...}]}` | Single path calls `Match_Service.set_match`; grouped path calls `MatchPlayersService`, builds collective profiles, then `Match_Service.set_match_for_profile` |
+| `POST /matches/{id}/answers` | `{studentId?, questionId, response, responseTimeSeconds, stressTrigger?, answerTag?}` | 200 `{accepted:true}` | Appends to the stored match; `studentId` attributes grouped answers; 404 unknown match |
 | `POST /matches/{id}/complete` | — | 200 `{deltaMastery, updatedPriors, behavioralScores, updatedTreatmentPlan}` | Progress tracking: feeds accumulated answers through KT update + content gaps + forced BD + treatment update. See below |
 | `GET /questions` | JSON body `{allQs:"True"\|"False", ids:[...]}` | 200 `{Questions:[...]}` | Whitelisted DTOs; 400 when neither filter given |
-| `POST /questions/batch` | `{Questions:[{q_id, question_text, question_type?, skill_cluster_id, options:[{option_id, content, is_correct?}], attrs?}]}` | **201** `{NumInserted}` | Inserts (duplicates skipped), then **reprocesses the corpus** and rebuilds skills. `q_id`, `question_text`, `skill_cluster_id` and every `option_id` are required; option IDs must be unique across the batch |
+| `POST /questions/batch` | `{Questions:[{q_id, question_text, explanation, question_type?, skill_cluster_id, options:[{option_id, content, is_correct?, misconception_tag?}], attrs?}]}` | **201** `{NumInserted}` | Inserts (duplicates skipped), then **reprocesses the corpus** and rebuilds skills. `q_id`, `question_text`, `explanation`, `skill_cluster_id` and every `option_id` are required; `misconception_tag` is optional/nullable; option IDs must be unique across the batch |
 | `POST /students` / `GET /students/{id}` | `{studentId}` / — | created / profile+priors+treatments | Thin Data_Service calls |
 | `GET /students/{id}/treatments` | — | `{treatments:[{diagnosisId, questionAttribute, queryOperator, value}]}` | Flat treatment rows from `Data_Service.get_treatments` |
 | `POST /students/{id}/treatments` | `{diagnosisId, questionAttribute, queryOperator, value}` | `{treatments:[...]}` | Inserts one treatment row and returns the updated list |
@@ -56,8 +56,12 @@ grow.
 ## Stores & limits
 
 - `services/storage/match_store.py`: UUID-keyed in-process `MatchStore` /
-  `JobStore` behind the same seam philosophy as the data layer.
+  `JobStore` behind the same seam philosophy as the data layer. Match records
+  carry `playerIds`; grouped completion aggregates each player's result.
 - **Single uvicorn worker only** until Phase B (Postgres) replaces the
   in-memory stores.
-- `answerTag` matters: without it the impulsivity metric can't fire;
-  `stressTrigger` likewise drives stress.
+- ATags are resolved server-side from the selected MCQ option's pre-written
+  diagnostics (`ContentGapType`, `Distractor_Impulsive`,
+  `Distractor_Reading_Trap`); non-MCQ and untagged answers have none.
+  Multiple tags are stored in `ResponseAnswerTag`. `stressTrigger` still
+  drives the stress metric.

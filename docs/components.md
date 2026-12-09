@@ -3,15 +3,17 @@
 ## Entities (`services/Entities.py`)
 
 - **`student`** — id, priors `{skill: float}`, responses list of
-  `(q_id, correct, time, stress_trigger, atag)` tuples, diagnoses, deltas
+  `(match_id, date, q_id, response, error, timeout, response_time,
+  stress_triggers, hints_used, atags)` tuples, diagnoses, deltas
   history / diagnoses history (`{timestamp: ...}`), priors history,
   flat treatment rows `[{diagnosis_id, question_attribute,
   query_operator, value}]`, content gaps.
 - **`question`** — ~50 fields; the serving-relevant ones are `skill_ids`,
   `difficulty_level`, `bloom_taxonomy_level`, `language_level`,
-  `reasoning_level`, `cognitive_load(_index)`, `logical_steps`,
-  `time_pressure_flag`, `visual_dependency`, `multi_concept_flag`,
-  `p_t/p_s/p_g`. `get_atts()` returns a dict used by the BD feature frame.
+  `reasoning_level`, `cognitive_load(_index)`, `time_pressure_index`,
+  `logical_steps`, `theoretical_time`, `time_pressure_flag`,
+  `visual_dependency`, `multi_concept_flag`, `p_t/p_s/p_g`. `get_atts()`
+  returns a dict used by the BD feature frame.
 - Canonical attribute names live in `services/question_schema.py`
   (aliases like `lang_difficulty` → `language_level`,
   `has_image` → `visual_dependency` resolve automatically in queries;
@@ -58,35 +60,59 @@ against pretrained population parameters — most via a one-sided 75% CI test
 | impulsivity | `Distractor_Impulsive`-tagged errors ÷ all errors | rate > 0.33 |
 
 Output: diagnosis list + all deltas, appended to the student's history.
-Requires `stress_triggers` and `atag` on answers or those two metrics stay NaN.
+Requires `stress_triggers` on answers for stress. ATags are derived from the
+selected MCQ option's pre-written diagnostics and stored in
+`ResponseAnswerTag`; non-MCQ and untagged answers stay untagged.
 
 ## Treatment plans (`Treatment_service.py`)
 
-Initial map (diagnosis/gap → treatment, canonical field names):
+Treatment levels come from the latest diagnosis delta and the population
+`DiagnosticThresholds` (`mean`, `std`, `sample_size`). The diagnostic cutoff
+is the 75% CI bound; severity `z = (delta - cutoff) / std` in the
+direction that is worse for that diagnosis. Bands are mild `< 1σ`,
+moderate `1–2σ`, severe `≥ 2σ`. When there is no history, the severe band is
+used.
 
-| Diagnosis | Treatment |
-|---|---|
-| working_memory | `cognitive_load <= 1` (query) |
-| processing_speed | `time_allowed <= 180, logical_steps <= 2` (query) |
-| flexibility | `interleave == 0` (ordering-only: block practice, never queried) |
-| attention_span | `interleave_difficult == 0` (ordering-only: hard-first with creep, never queried) |
-| Gap_Absence | `bloom_taxonomy_level ∈ [Remember, Understand]` (query) |
-| Gap_Concept | `visual_dependency == True` (query; currently commented out) |
-| language | `language_level == 'Q1'` (query; currently commented out) |
+| Diagnosis | Severe | Moderate | Mild |
+|---|---|---|---|
+| working_memory | `cognitive_load <= 2` | `<= 3` | `<= 4` |
+| processing_speed | `time_pressure_index <= 2` | `<= 3` | `<= 4` |
+| flexibility | `interleave == 0` | `== 2` | `== 3` |
+| attention_span | `interleave_difficult == 0` | `== 2` | `== 3` |
+| Gap_Absence | `bloom_taxonomy_level ∈ [Remember, Understand]` | same | same |
+| Gap_Concept | `visual_dependency == True` (currently commented out) | same | same |
+| language | `language_level == 'Q1'` (currently commented out) | same | same |
 
-`flexibility` and `attention_span` are stored as treatment rows so the
-escalation engine and the API can see them, but `Question_Selection_Service`
-never turns them into database query conditions - they are applied to the
-already-selected match by `Match_Service`.
+`flexibility` and `attention_span` are stored as treatment rows so the API
+can see them, but `Question_Selection_Service` never turns them into
+database query conditions - they are applied to the already-selected match by
+`Match_Service`.
 
-Updates scale numeric parameters by % improvement of the matching delta
-between the last two windows, with one-way escalations at ≥10/20/40%:
-working-memory load 1→2→3→4, processing speed +60s/+2 steps per tier
-(time_allowed +180s/+6 steps at 40%), interleave and interleave_difficult
-0→1→2→3. Content-gap constraints scale by per-skill prior improvement.
+Both `set_treatment_plan` and `update_treatment_plan` rebuild the full plan
+from diagnoses and bands, so levels move in both directions. Content-gap
+constraints scale by per-skill prior improvement. Processing-speed treatment
+uses the normalized `time_pressure_index` (steps/second), not raw seconds or
+step counts.
 
 Unmapped diagnoses (`reasoning`, `frustration`, `impulsive`) produce no
 constraints today — known roadmap item.
+
+## Multi-player matchmaking (`MatchPlayersService.py`)
+
+`MatchPlayersService.match_players(player_ids, group_size)` loads each waiting
+player's latest diagnosis deltas, current diagnoses, BKT priors and content
+gaps through `Data_Service`. It builds a vector from the canonical delta keys,
+z-scores each dimension across the waiting pool, and computes a pairwise
+Euclidean distance matrix.
+
+Groups are formed greedily: the most-central unmatched player seeds a group,
+then its nearest unmatched neighbors join until the group reaches
+`group_size`; repeat until no players remain (a final partial group is
+allowed). Each group becomes an in-memory `MatchProfile`: union of diagnoses,
+mean deltas, mean priors, and merged content gaps. `Match_Service` turns that
+profile into treatment rows with `Treatment_Service.build_plan_for_profile`
+and serves it through `Question_Selection_Service.get_optimal_set_for_profile`
+without writing synthetic student state.
 
 ## Serving chain
 
@@ -98,13 +124,16 @@ constraints today — known roadmap item.
    operators `== != > >= < <= in`; aliases resolve; unknown attributes raise).
 3. `ContextualBandit.select` scores `(1 − mean(priors_on_skills)) × difficulty
    × p_g`, samples with a confidence bonus over observed rewards, returns top-N
-   (10). `update()` absorbs observed rewards per context bucket.
+   (10). `update()` absorbs observed rewards per context bucket; the global
+   count/mean/M2 statistics are persisted in `BanditContextStats` and reloaded
+   into the bandit when the selection service is constructed.
 4. `Match_Service.set_match` applies ordering-only treatments, one helper
    per diagnosis: flexibility builds same-skill blocks (min 3, lesson
    fallback, random pool below 3) and interleaves them at levels 0-3;
    attention_span then orders each block hardest-first and lets the N
-   hardest questions creep N positions toward the end (levels 0-3).
-   Applied in that sequence when combined; stress no longer affects order.
+   hardest questions creep N positions toward the end *inside each block*
+   (levels 0-3), preserving block sequence. Applied in that sequence when
+   combined; stress no longer affects order.
 
 ## Question processing (`services/question_processing/`)
 
@@ -116,8 +145,11 @@ Derived fields:
 | Field | How |
 |---|---|
 | vocabulary_richness | type–token ratio, EN/Arabic tokenizers |
-| language_challenge | negation/exception/hedge word lists plus curriculum vocabulary |
+| language_challenge | negation/exception/hedge word lists plus curriculum vocabulary (English `curriculum_vocab.py`, Arabic `curriculum_vocab_ar.py`) |
+| curriculum_vocab_score | density-weighted curriculum-term match; Arabic terms are normalized (tashkeel stripped, أ/إ/آ→ا, ة→ه, ى→ي, leading ال removed) before matching on both sides |
 | variables_count / logical_steps | DB-backed question diagnostics |
+| theoretical_time | explicit value if supplied and > 0, else 30s + 15s × logical_steps |
+| time_pressure_index | logical_steps / theoretical_time, min-max to 1–5 int |
 | question_length / sentences / clauses | word/punctuation counts from question text |
 | cognitive_load_index | z(variables_count) + Bloom ordinal, min-max to 1–5 int |
 | language_level / reasoning_level | composite z-scores quartiled Q1–Q4 (**relative** to corpus — recomputed on every batch insert) |

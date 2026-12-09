@@ -2,12 +2,20 @@ import pytest
 
 from services.Treatment_service import Treatment_Service
 
+THRESHOLDS = {
+    'working_memory': {'mean': 0.0, 'std': 1.0, 'sample_size': 1_000_000, 'test_type': 'ci'},
+    'processing_speed': {'mean': 0.0, 'std': 1.0, 'sample_size': 1_000_000, 'test_type': 'ci'},
+    'flexibility': {'mean': 0.0, 'std': 1.0, 'sample_size': 1_000_000, 'test_type': 'ci'},
+    'attention_span': {'mean': 0.0, 'std': 1.0, 'sample_size': 1_000_000, 'test_type': 'ci'},
+}
+
 
 class FakeDataService:
     """Narrow Data_Service stand-in; persists treatment rows on the student."""
 
-    def __init__(self, student):
+    def __init__(self, student, thresholds=None):
         self.student = student
+        self.thresholds = thresholds or THRESHOLDS
 
     def get_student(self, student_id):
         return self.student
@@ -30,6 +38,9 @@ class FakeDataService:
         if self.student:
             self.student.upsert_treatment(
                 diagnosis_id, question_attribute, query_operator, value)
+
+    def get_diagnostic_thresholds(self):
+        return dict(self.thresholds)
 
     def get_diagnoses_history(self, student_id, window=2):
         if not self.student:
@@ -80,14 +91,13 @@ def _find(rows, diagnosis_id, attribute):
 
 def test_set_treatment_plan_maps_diagnoses_and_gaps(make_student):
     s = make_student(
-        diagnoses=['working_memory', 'impulsiveness', 'flexibility'],  # impulsiveness has no mapping
+        diagnoses=['working_memory', 'impulsiveness', 'flexibility'],
         content_gaps={'KC-BIO-01': 'Gap_Absence'},
     )
     svc = Treatment_Service(FakeDataService(s))
     plan = svc.set_treatment_plan('S1')
 
-    assert any(row['diagnosis_id'] == 'working_memory' for row in plan)
-    # ordering-only treatments are stored as rows too
+    assert _find(plan, 'working_memory', 'cognitive_load')['value'] == 2
     assert _find(plan, 'flexibility', 'interleave')['value'] == 0
     assert not any(row['diagnosis_id'] == 'impulsiveness' for row in plan)
     assert _find(plan, 'KC-BIO-01', 'bloom_taxonomy_level')['value'] == [
@@ -100,41 +110,90 @@ def test_set_treatment_plan_empty_for_unknown_student(make_student):
     assert svc.set_treatment_plan('NOPE') == []
 
 
-def test_update_processing_speed_escalates_time_and_steps(make_student):
-    # processing_speed delta improved 50%: 3.0 -> 1.5 => raise both ceilings
-    s = make_student(
-        diagnoses=['processing_speed'],
-        deltas={
-            't1': {'processing_speed': 3.0},
-            't2': {'processing_speed': 1.5},
-        },
-    )
-    svc = Treatment_Service(FakeDataService(s))
-    svc.set_treatment_plan('S1')
-    updated = svc.update_treatment_plan('S1')
-
-    assert _find(updated, 'processing_speed', 'theoretical_time')['value'] == 180 + 180
-    assert _find(updated, 'processing_speed', 'logical_steps')['value'] == 2 + 6
-
-
-def test_update_working_memory_escalates_cognitive_load(make_student):
-    # working_memory delta -0.5 -> -0.25 is 50% improvement -> load ceiling raised
+@pytest.mark.parametrize('delta,expected', [(-0.5, 4), (-1.5, 3), (-2.5, 2)])
+def test_working_memory_band_sets_cognitive_load(make_student, delta, expected):
     s = make_student(
         diagnoses=['working_memory'],
-        deltas={
-            't1': {'working_memory': -0.5},
-            't2': {'working_memory': -0.25},
-        },
+        deltas={'t1': {'working_memory': delta}},
     )
     svc = Treatment_Service(FakeDataService(s))
-    svc.set_treatment_plan('S1')
+    plan = svc.set_treatment_plan('S1')
+
+    assert _find(plan, 'working_memory', 'cognitive_load')['value'] == expected
+
+
+@pytest.mark.parametrize('delta,expected', [(-0.5, 4), (-1.5, 3), (-2.5, 2)])
+def test_processing_speed_band_sets_time_pressure(make_student, delta, expected):
+    s = make_student(
+        diagnoses=['processing_speed'],
+        deltas={'t1': {'processing_speed': delta}},
+    )
+    svc = Treatment_Service(FakeDataService(s))
+    plan = svc.set_treatment_plan('S1')
+
+    assert _find(plan, 'processing_speed', 'time_pressure_index')['value'] == expected
+    assert not any(
+        row['diagnosis_id'] == 'processing_speed'
+        and row['question_attribute'] in ('theoretical_time', 'logical_steps')
+        for row in plan)
+
+
+@pytest.mark.parametrize('delta,expected', [(-0.5, 3), (-1.5, 2), (-2.5, 0)])
+def test_flexibility_band_sets_interleave(make_student, delta, expected):
+    s = make_student(
+        diagnoses=['flexibility'],
+        deltas={'t1': {'flexibility': delta}},
+    )
+    svc = Treatment_Service(FakeDataService(s))
+    plan = svc.set_treatment_plan('S1')
+
+    assert _find(plan, 'flexibility', 'interleave')['value'] == expected
+
+
+@pytest.mark.parametrize('delta,expected', [(0.5, 3), (1.5, 2), (2.5, 0)])
+def test_attention_band_sets_creep(make_student, delta, expected):
+    s = make_student(
+        diagnoses=['attention_span'],
+        deltas={'t1': {'attention': delta}},
+    )
+    svc = Treatment_Service(FakeDataService(s))
+    plan = svc.set_treatment_plan('S1')
+
+    assert _find(plan, 'attention_span', 'interleave_difficult')['value'] == expected
+
+
+def test_update_recomputes_band_in_both_directions(make_student):
+    s = make_student(
+        diagnoses=['working_memory'],
+        deltas={'t1': {'working_memory': -0.5}},
+    )
+    svc = Treatment_Service(FakeDataService(s))
+    assert _find(svc.set_treatment_plan('S1'),
+                 'working_memory', 'cognitive_load')['value'] == 4
+
+    s.add_diagnosis_record('t2', {'working_memory': -2.5}, ['working_memory'])
     updated = svc.update_treatment_plan('S1')
 
-    assert _find(updated, 'working_memory', 'cognitive_load')['value'] == 4
+    assert _find(updated, 'working_memory', 'cognitive_load')['value'] == 2
+
+
+def test_update_removes_legacy_processing_speed_rows(make_student):
+    s = make_student(
+        diagnoses=['processing_speed'],
+        deltas={'t1': {'processing_speed': -2.5}},
+    )
+    s.upsert_treatment('processing_speed', 'theoretical_time', '<=', 180)
+    s.upsert_treatment('processing_speed', 'logical_steps', '<=', 2)
+    svc = Treatment_Service(FakeDataService(s))
+    updated = svc.update_treatment_plan('S1')
+
+    assert _find(updated, 'processing_speed', 'time_pressure_index')['value'] == 2
+    assert not any(
+        row['question_attribute'] in ('theoretical_time', 'logical_steps')
+        for row in updated)
 
 
 def test_update_specific_gap_scaled_by_prior_improvement(make_student):
-    # prior on KC-BIO-01 went 0.5 -> 1.0 => +100% improvement
     s = make_student(
         content_gaps={'KC-BIO-01': 'Gap_Absence'},
         deltas={},
@@ -151,60 +210,37 @@ def test_update_specific_gap_scaled_by_prior_improvement(make_student):
     assert gap['value'] == ['Remember', 'Understand']
 
 
-def test_no_history_leaves_params_unscaled(make_student):
+def test_no_history_uses_severe_band_and_stays_stable(make_student):
     s = make_student(diagnoses=['working_memory'])
     svc = Treatment_Service(FakeDataService(s))
     base = svc.set_treatment_plan('S1')
     updated = svc.update_treatment_plan('S1')
 
+    assert _find(base, 'working_memory', 'cognitive_load')['value'] == 2
     assert updated == base
 
 
-def test_update_flexibility_escalates_interleave_level(make_student):
-    # flexibility delta -0.5 -> -0.25 is 50% improvement -> level 3
-    s = make_student(
-        diagnoses=['flexibility'],
-        deltas={
-            't1': {'flexibility': -0.50},
-            't2': {'flexibility': -0.25},
-        },
-    )
+def test_update_without_existing_treatments_is_empty(make_student):
+    s = make_student(diagnoses=['working_memory'])
     svc = Treatment_Service(FakeDataService(s))
-    svc.set_treatment_plan('S1')
-    updated = svc.update_treatment_plan('S1')
 
-    assert _find(updated, 'flexibility', 'interleave')['value'] == 3
+    assert svc.update_treatment_plan('S1') == []
 
 
-def test_update_attention_span_escalates_creep_level(make_student):
-    # attention delta -0.5 -> -0.25 is 50% improvement -> level 3
-    s = make_student(
-        diagnoses=['attention_span'],
-        deltas={
-            't1': {'attention': -0.50},
-            't2': {'attention': -0.25},
-        },
+def test_build_plan_for_profile_uses_collective_values(make_student):
+    from services.MatchPlayersService import MatchProfile
+
+    profile = MatchProfile(
+        player_ids=('A', 'B'),
+        diagnoses=('working_memory', 'flexibility'),
+        deltas={'working_memory': -2.5, 'flexibility': -0.5},
+        priors={'KC-1': 0.4, 'KC-2': 0.6},
+        content_gaps={'KC-BIO-01': 'Gap_Absence'},
     )
-    svc = Treatment_Service(FakeDataService(s))
-    svc.set_treatment_plan('S1')
-    updated = svc.update_treatment_plan('S1')
+    svc = Treatment_Service(FakeDataService(None))
+    plan = svc.build_plan_for_profile(profile)
 
-    assert _find(updated, 'attention_span', 'interleave_difficult')['value'] == 3
-
-
-def test_update_ordering_levels_do_not_go_down(make_student):
-    # positive (worse) delta would scale numeric params up only if metrics improve;
-    # levels must not fall even with a negative pct
-    s = make_student(
-        diagnoses=['flexibility', 'attention_span'],
-        deltas={
-            't1': {'flexibility': -0.50, 'attention': -0.50},
-            't2': {'flexibility': -0.25, 'attention': -0.25},
-        },
-    )
-    svc = Treatment_Service(FakeDataService(s))
-    svc.set_treatment_plan('S1')
-    updated = svc.update_treatment_plan('S1')
-
-    assert _find(updated, 'flexibility', 'interleave')['value'] >= 3
-    assert _find(updated, 'attention_span', 'interleave_difficult')['value'] >= 3
+    assert _find(plan, 'working_memory', 'cognitive_load')['value'] == 2
+    assert _find(plan, 'flexibility', 'interleave')['value'] == 3
+    assert _find(plan, 'KC-BIO-01', 'bloom_taxonomy_level')['value'] == [
+        'Remember', 'Understand']

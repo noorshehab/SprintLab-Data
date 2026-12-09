@@ -92,11 +92,43 @@ def test_student_state_writes(repo):
     }]
 
 
+def test_bandit_stats_roundtrip(repo):
+    repo.upsert_bandit_stats({
+        '0.30': {'count': 2, 'mean': 0.4, 'm2': 0.08},
+    })
+    repo.upsert_bandit_stats({
+        '0.3': {'count': 3, 'mean': 0.5, 'm2': 0.12},
+    })
+
+    stats = repo.get_bandit_stats()
+    assert stats == {
+        '0.30': {'count': 3, 'mean': 0.5, 'm2': 0.12},
+    }
+
+
 def test_skills(repo):
     repo.add_skill('KC-1', ['KC-2'])
     assert repo.get_skill('KC-1').get_similar() == ['KC-2']
     repo.add_skill('KC-1', ['other'])  # first write wins
     assert repo.get_skill('KC-1').get_similar() == ['KC-2']
+
+
+def test_post_feedback_cache_roundtrip(repo):
+    assert repo.get_post_feedback('missing') is None
+
+    repo.upsert_post_feedback(
+        'key-1', 'misconception', 'v1', 'model', 'q1', 'q1-B',
+        {'misconception_callout': 'Callout'})
+
+    cached = repo.get_post_feedback('key-1')
+    assert cached['pipeline_type'] == 'misconception'
+    assert cached['question_id'] == 'q1'
+    assert cached['answer_id'] == 'q1-B'
+    assert cached['post_feedback'] == {'misconception_callout': 'Callout'}
+
+    cached['post_feedback']['misconception_callout'] = 'Changed'
+    assert repo.get_post_feedback('key-1')['post_feedback'][
+        'misconception_callout'] == 'Callout'
 
 
 class FakePostgresRepository(DataRepository):
@@ -229,6 +261,12 @@ class FakePostgresRepository(DataRepository):
     def get_diagnostic_thresholds(self):
         return {}
 
+    def get_bandit_stats(self):
+        return {}
+
+    def upsert_bandit_stats(self, stats):
+        pass
+
     def add_post_hint(self, post_hint):
         pass
 
@@ -240,6 +278,13 @@ class FakePostgresRepository(DataRepository):
 
     def list_post_hints(self):
         return []
+
+    def get_post_feedback(self, cache_key):
+        return None
+
+    def upsert_post_feedback(self, cache_key, pipeline_type, template_version,
+                             model, question_id, answer_id, post_feedback):
+        pass
 
 def test_swap_test_data_service_accepts_any_repository():
     fake = FakePostgresRepository()
@@ -253,3 +298,31 @@ def test_swap_test_data_service_accepts_any_repository():
 def test_default_repository_is_in_memory():
     ds = Data_Service()
     assert isinstance(ds.repository, InMemoryRepository)
+
+
+def test_query_builder_carries_explanation_and_misconception_tag():
+    from services.Entities import Option, Question
+    from services.storage.queries import QueryBuilder
+
+    qb = QueryBuilder()
+    question = Question(
+        q_id='q1', skill_cluster_id='KC-1', question_text='prompt',
+        explanation='because the mitochondrion produces ATP',
+        options=[
+            Option(option_id='o1', content='A', is_correct=True),
+            Option(option_id='o2', content='B', misconception_tag='power-vs-energy'),
+        ],
+    )
+
+    sql, params = qb.build_insert_question_content(question)
+    assert 'Explanation' in str(sql)
+    assert params['explanation'] == 'because the mitochondrion produces ATP'
+
+    opt_sql, opt_params = qb.build_insert_option('q1', question.options[1])
+    assert 'MisconceptionTag' in str(opt_sql)
+    assert opt_params['misconception_tag'] == 'power-vs-energy'
+
+    select_sql = qb.build_get_questions_by_ids(['q1'])[0]
+    assert 'qc.Explanation' in str(select_sql)
+    options_sql = qb.build_get_options(['q1'])[0]
+    assert 'MisconceptionTag' in str(options_sql)

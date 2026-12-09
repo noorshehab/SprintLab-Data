@@ -189,23 +189,23 @@ def test_attention_span_creep_moves_hardest_to_end_gradually():
     assert creep3 == [0.5, 0.4, 0.3, 0.9, 0.7, 0.6, 0.2, 0.1]
 
 
-def test_attention_span_sorts_within_flexibility_blocks():
+def test_attention_span_applies_creep_within_flexibility_blocks():
     items = _items()
     match = _pipeline_with_treatments([])
     treatments = [
         {'diagnosis_id': 'flexibility', 'question_attribute': 'interleave',
          'query_operator': '==', 'value': 0},
         {'diagnosis_id': 'attention_span', 'question_attribute': 'interleave_difficult',
-         'query_operator': '==', 'value': 3},
+         'query_operator': '==', 'value': 2},
     ]
     questions, blocks = match._treat_flexibility(items, treatments)
     out = match._treat_attention_span(questions, treatments, blocks)
 
-    # block sequence preserved; each block hardest first
+    # block sequence preserved; creep applies inside each block
     kc1 = [item for item in out if item['skill_cluster_id'] == 'KC-1']
     kc2 = [item for item in out if item['skill_cluster_id'] == 'KC-2']
-    assert [item['difficulty'] for item in kc1] == [0.7, 0.5, 0.3, 0.1]
-    assert [item['difficulty'] for item in kc2] == [0.9, 0.6, 0.2]
+    assert [item['difficulty'] for item in kc1] == [0.3, 0.1, 0.7, 0.5]
+    assert [item['difficulty'] for item in kc2] == [0.2, 0.9, 0.6]
     assert out.index(kc1[0]) < out.index(kc2[0])
 
 

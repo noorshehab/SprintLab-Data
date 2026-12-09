@@ -19,6 +19,7 @@ from services.Entities import (
     Option,
     QuestionAttributes,
 )
+from services.answer_tagging import normalize_atags, resolve_option
 from services.storage.base import DataRepository
 from services.storage.queries import QueryBuilder
 
@@ -64,6 +65,7 @@ class SqlAlchemyRepository(DataRepository):
             is_correct=bool(row["IsCorrect"]),
             display_order=row["DisplayOrder"] or 0,
             content_gap_type=row["ContentGapType"],
+            misconception_tag=row["MisconceptionTag"],
             distractor_reading_trap=bool(row["DistractorReadingTrap"])
             if row["DistractorReadingTrap"] not in (None, "", "False", "false", "0", 0)
             else False,
@@ -77,6 +79,7 @@ class SqlAlchemyRepository(DataRepository):
             bloom_taxonomy_level=row["BloomTax"],
             theoretical_solving_time=float(row["TheoreticalTime"] or 0.0),
             cognitive_load_index=row["CognitiveLoadIndex"],
+            time_pressure_index=row["TimePressureIndex"],
             variables_count=int(row["VariablesCount"] or 0),
             logical_steps=int(row["LogicalSteps"] or 0),
             language_challenge_type=row["LanguageChallengeType"],
@@ -101,6 +104,7 @@ class SqlAlchemyRepository(DataRepository):
             q_id=row["QuestionID"],
             question_type=row["QuestionType"],
             question_text=row["QuestionText"],
+            explanation=row["Explanation"],
             skill_cluster_id=row["SkillClusterID"],
             skill_ids=[row["SkillClusterID"]],
             unit_id=skill.unit_id if skill else None,
@@ -165,36 +169,8 @@ class SqlAlchemyRepository(DataRepository):
 
     @staticmethod
     def _resolve_option_id(question: Question | None, response: Any) -> str | None:
-        if question is None or not question.options:
-            return None
-        options = question.options
-
-        if isinstance(response, bool):
-            idx = 1 if response else 0
-            return options[idx].option_id if 0 <= idx < len(options) else None
-        if isinstance(response, int):
-            return options[response].option_id if 0 <= response < len(options) else None
-        if isinstance(response, str):
-            for opt in options:
-                if opt.option_id == response:
-                    return opt.option_id
-            for opt in options:
-                if opt.option_id.endswith(f"_{response}") or opt.option_id.endswith(response):
-                    return opt.option_id
-            for opt in options:
-                if opt.content.strip().lower() == response.strip().lower():
-                    return opt.option_id
-        return None
-
-    def _atag_for_response(self, q_id: str, option_id: str | None, error: bool) -> str | None:
-        if not error:
-            return "Correct"
-        question = self.get_question(q_id)[0]
-        if question and option_id:
-            for opt in question.options:
-                if opt.option_id == option_id and opt.content_gap_type:
-                    return opt.content_gap_type
-        return "Gap_Prior"
+        option = resolve_option(question, response)
+        return option.option_id if option is not None else None
 
     # --- students -------------------------------------------------------
     def add_student(self, student_id: str, grade_band: str = "", curriculum: str = "") -> None:
@@ -343,6 +319,7 @@ class SqlAlchemyRepository(DataRepository):
                         "real_world_context": attrs.real_world_context,
                         "multi_concept_flag": attrs.multi_concept_flag,
                         "cognitive_load_index": attrs.cognitive_load_index,
+                        "time_pressure_index": attrs.time_pressure_index,
                         "language_challenging": attrs.language_challenging,
                         "language_challenge_type": attrs.language_challenge_type,
                         "language_level": attrs.language_level,
@@ -391,6 +368,7 @@ class SqlAlchemyRepository(DataRepository):
                 "real_world_context": attrs.real_world_context,
                 "multi_concept_flag": attrs.multi_concept_flag,
                 "cognitive_load_index": attrs.cognitive_load_index,
+                "time_pressure_index": attrs.time_pressure_index,
                 "language_challenging": attrs.language_challenging,
                 "language_challenge_type": attrs.language_challenge_type,
                 "reasoning_level": attrs.reasoning_level,
@@ -507,16 +485,34 @@ class SqlAlchemyRepository(DataRepository):
                     hints_used=int(resp[8]) if resp[8] is not None else 0,
                 )
                 session.execute(sql, params)
+
+                delete_sql, delete_params = self.query_builder.build_delete_response_atags(
+                    resp[0], student_id, resp[2])
+                session.execute(delete_sql, delete_params)
+                for answer_tag in normalize_atags(resp[9] if len(resp) > 9 else None):
+                    tag_sql, tag_params = self.query_builder.build_insert_response_atag(
+                        resp[0], student_id, resp[2], answer_tag)
+                    session.execute(tag_sql, tag_params)
             session.commit()
+
+    @staticmethod
+    def _group_response_atags(rows) -> dict[tuple[str, str], list[str]]:
+        grouped: dict[tuple[str, str], list[str]] = {}
+        for row in rows:
+            key = (row["MatchID"], row["QuestionID"])
+            grouped.setdefault(key, []).append(row["AnswerTag"])
+        return grouped
 
     def get_responses(self, student_id: str) -> list[tuple]:
         sql, params = self.query_builder.build_get_responses(student_id)
+        tag_sql, tag_params = self.query_builder.build_get_response_atags(student_id)
         with self._get_session() as session:
             rows = session.execute(sql, params).mappings().all()
+            tag_rows = session.execute(tag_sql, tag_params).mappings().all()
+        tags_by_response = self._group_response_atags(tag_rows)
         out = []
         for row in rows:
             error = bool(row["Error"])
-            option_id = row["OptionID"]
             date = row["Date"]
             if hasattr(date, "isoformat"):
                 date = date.isoformat()
@@ -530,14 +526,17 @@ class SqlAlchemyRepository(DataRepository):
                 float(row["ResponseTime"] or 0.0),
                 row["StressTriggers"] or 0,
                 row["HintsUsed"] or 0,
-                self._atag_for_response(row["QuestionID"], option_id, error),
+                tags_by_response.get((row["MatchID"], row["QuestionID"]), []),
             ))
         return out
 
     def get_response_records(self, student_id: str) -> list[dict[str, Any]]:
         sql, params = self.query_builder.build_get_responses(student_id)
+        tag_sql, tag_params = self.query_builder.build_get_response_atags(student_id)
         with self._get_session() as session:
             rows = session.execute(sql, params).mappings().all()
+            tag_rows = session.execute(tag_sql, tag_params).mappings().all()
+        tags_by_response = self._group_response_atags(tag_rows)
         records = []
         for row in rows:
             error = bool(row["Error"])
@@ -545,6 +544,7 @@ class SqlAlchemyRepository(DataRepository):
             date = row["Date"]
             if hasattr(date, "isoformat"):
                 date = date.isoformat()
+            tags = tags_by_response.get((row["MatchID"], row["QuestionID"]), [])
             records.append({
                 "matchId": row["MatchID"],
                 "date": date or "",
@@ -556,7 +556,8 @@ class SqlAlchemyRepository(DataRepository):
                 "responseTimeSeconds": float(row["ResponseTime"] or 0.0),
                 "stressTrigger": row["StressTriggers"] or 0,
                 "hintsUsed": row["HintsUsed"] or 0,
-                "answerTag": self._atag_for_response(row["QuestionID"], option_id, error),
+                "answerTag": tags[0] if tags else None,
+                "answerTags": tags,
             })
         return records
 
@@ -750,6 +751,34 @@ class SqlAlchemyRepository(DataRepository):
             for row in rows
         }
 
+    #--- bandit statistics ------------------------------------------------
+    def get_bandit_stats(self) -> dict[str, dict[str, Any]]:
+        sql = self.query_builder.build_get_bandit_stats()
+        with self._get_session() as session:
+            rows = session.execute(sql).mappings().all()
+        return {
+            str(row['ContextKey']): {
+                'count': int(row['Count'] or 0),
+                'mean': float(row['MeanReward'] or 0.0),
+                'm2': float(row['M2'] or 0.0),
+            }
+            for row in rows
+        }
+
+    def upsert_bandit_stats(self, stats: dict[str, dict[str, Any]]) -> None:
+        if not stats:
+            return
+        sql = self.query_builder.build_upsert_bandit_stat()
+        with self._get_session() as session:
+            for context_key, value in stats.items():
+                session.execute(sql, {
+                    'context_key': f"{float(context_key):.2f}",
+                    'count': int(value.get('count', 0)),
+                    'mean_reward': float(value.get('mean', 0.0)),
+                    'm2': float(value.get('m2', 0.0)),
+                })
+            session.commit()
+
     def add_post_hint(self, post_hint: PostHint) -> None:
         with self._get_session() as session:
             session.add(post_hint)
@@ -769,3 +798,46 @@ class SqlAlchemyRepository(DataRepository):
         stmt = self.query_builder.build_list_post_hints()
         with self._get_session() as session:
             return list(session.execute(stmt).scalars().all())
+
+    #--- post-feedback cache ----------------------------------------------
+    def get_post_feedback(self, cache_key: str) -> dict[str, Any] | None:
+        stmt = self.query_builder.build_get_post_feedback(cache_key)
+        with self._get_session() as session:
+            row = session.execute(stmt, {'cache_key': cache_key}).mappings().first()
+        if row is None:
+            return None
+        payload = row['PostFeedback']
+        if isinstance(payload, (str, bytes)):
+            payload = json.loads(payload)
+        return {
+            'cache_key': row['CacheKey'],
+            'pipeline_type': row['PipelineType'],
+            'template_version': row['TemplateVersion'],
+            'model': row['Model'],
+            'question_id': row['QuestionID'],
+            'answer_id': row['AnswerID'],
+            'post_feedback': payload,
+        }
+
+    def upsert_post_feedback(
+        self,
+        cache_key: str,
+        pipeline_type: str,
+        template_version: str,
+        model: str,
+        question_id: str | None,
+        answer_id: str | None,
+        post_feedback: dict[str, Any],
+    ) -> None:
+        stmt = self.query_builder.build_upsert_post_feedback()
+        with self._get_session() as session:
+            session.execute(stmt, {
+                'cache_key': cache_key,
+                'pipeline_type': pipeline_type,
+                'template_version': template_version,
+                'model': model,
+                'question_id': question_id,
+                'answer_id': answer_id,
+                'post_feedback': json.dumps(post_feedback, ensure_ascii=False),
+            })
+            session.commit()

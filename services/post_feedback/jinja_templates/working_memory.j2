@@ -1,0 +1,25 @@
+You are writing pre-emptive post-question feedback for a student with a ({{ diagnosis }}) diagnosis.
+
+Target Inputs:
+- Question Text: {{ question_text }}
+- Core Explanation: {{ explanation }}
+- Variables Count: {{ variables_count }}
+- Logical Steps: {{ logical_steps }}
+
+Task:
+1. Point out the key pieces of information the student needed to extract from the question (prioritizing the core facts/conditions that drive the answer rather than extra clutter).
+2. Show how those extracted pieces are used together with the core explanation to reach the answer.
+3. Keep both parts concise so that `extracted_info` + `" "` + `edited_explanation` combined is strictly <= 130 characters, with plain text only (no markdown, no prefixes).
+
+One-Shot Example:
+Input:
+- Question Text: "Information about a lake is shown. • Aquatic plants grow in the lake. • Aquatic plants are eaten by small fish. • Small fish are eaten by large fish. • Small fish are eaten by frogs. Which statement is correct?"
+- Core Explanation: "Aquatic plants are producers at trophic level 1, small fish are primary consumers, and large fish and frogs that eat small fish are secondary consumers."
+- Variables Count: 4
+- Logical Steps: 2
+
+Output:
+{
+  "extracted_info": "Plants -> small fish -> large fish/frogs.",
+  "edited_explanation": "Plants are producers (level 1), small fish primary, large fish/frogs secondary."
+}

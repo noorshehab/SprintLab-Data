@@ -27,6 +27,59 @@ def _parse_float(value, default=0.0):
         return default
 
 
+def _parse_misconception_tag(record):
+    value = (
+        record.get('Misconception_Tag')
+        or record.get('misconception_tag')
+        or record.get('MisconceptionTag')
+    )
+    return str(value) if value not in (None, '') else None
+
+
+def _normalize_content_gap_type(value):
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text or text.lower() == 'none':
+        return None
+    return text
+
+
+def _parse_option_diagnostics(record):
+    diagnostics = record.get('distractor_diagnostics')
+    if not isinstance(diagnostics, dict):
+        diagnostics = {}
+
+    content_gap_type = diagnostics.get('Content_Gap_Type')
+    if content_gap_type is None:
+        content_gap_type = record.get('content_gap_type')
+
+    reading_trap = diagnostics.get('Distractor_Reading_Trap')
+    if reading_trap is None:
+        reading_trap = record.get('distractor_reading_trap', False)
+
+    impulsive = diagnostics.get('Distractor_Impulsive')
+    if impulsive is None:
+        impulsive = record.get('distractor_impulsive', False)
+
+    return {
+        'content_gap_type': _normalize_content_gap_type(content_gap_type),
+        'distractor_reading_trap': _parse_bool(reading_trap),
+        'distractor_impulsive': _parse_bool(impulsive),
+    }
+
+
+def _option_from_record(record, q_id, fallback_id):
+    return Option(
+        option_id=str(record.get('en_option_ID') or fallback_id),
+        content=str(record.get('en_Option_Content', '')),
+        is_correct=bool(record.get('Is_Correct', False)),
+        display_order=_parse_int(record.get('Display_Order', 0)),
+        misconception_tag=_parse_misconception_tag(record),
+        **_parse_option_diagnostics(record),
+    )
+
+
 def _determine_question_type(q_obj):
     """Detect question type from the question object dict.
     Returns a string key: 'mcq', 'true_false', 'ordering', 'matching', 'drag_drop', 'fill_blank'.
@@ -133,12 +186,8 @@ def _map_mcq(q_obj, options_raw, q_id=''):
     for opt_rec in options_raw:
         if not isinstance(opt_rec, dict):
             continue
-        options.append(Option(
-            option_id=str(opt_rec.get('en_option_ID') or f"{q_id}_opt_{len(options)}"),
-            content=str(opt_rec.get('en_Option_Content', '')),
-            is_correct=bool(opt_rec.get('Is_Correct', False)),
-            display_order=_parse_int(opt_rec.get('Display_Order', 0)),
-        ))
+        options.append(_option_from_record(
+            opt_rec, q_id, f"{q_id}_opt_{len(options)}"))
     return options
 
 
@@ -190,21 +239,16 @@ def load_questions_from_json(path) -> list[Question]:
             options = _map_true_false(q_obj, q_id)
         else:
             # MCQ and any other type: use the existing options_raw logic
-            options_raw = rec.get('options', [])
-            if isinstance(options_raw, list):
-                for opt_rec in options_raw:
-                    if not isinstance(opt_rec, dict):
-                        continue
-                    options.append(Option(
-                        option_id=str(
-                            opt_rec.get('en_option_ID')
-                            or f"{q_id}_opt_{len(options)}"
-                        ),
-                        content=str(opt_rec.get('en_Option_Content', '')),
-                        is_correct=bool(opt_rec.get('Is_Correct', False)),
-                        display_order=_parse_int(opt_rec.get('Display_Order', 0)),
-                    ))
+            options = _map_mcq(q_obj, rec.get('options', []), q_id)
         
+        explanation = (
+            q_obj.get('Explanation')
+            or q_obj.get('explanation')
+            or rec.get('Explanation')
+            or rec.get('explanation')
+        )
+        explanation = str(explanation) if explanation is not None else ''
+
         # Extract question diagnostics (G7 style) - try both formats
         q_diag = rec.get('question_diagnostics') or rec.get('question_diagnostics') or {}
         # Also try top-level if not nested
@@ -233,6 +277,7 @@ def load_questions_from_json(path) -> list[Question]:
             q_id=q_id,
             question_type=q_type,
             question_text=q_obj.get('Prompt') or q_obj.get('en_Qs_text', ''),
+            explanation=explanation,
             grade=None,
             subject=None,
             unit_id=unit_id,

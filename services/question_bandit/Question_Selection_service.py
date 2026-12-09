@@ -16,8 +16,27 @@ class Question_Selection_Service:
     def __init__(self,CB:ContextualBandit,data_service=None)->None:
         self.data_service=data_service
         self.Bandit=CB
+        self._load_bandit_stats()
         log.info("constructed Question_Selection_Service | bandit=%s data=%s",
                  type(CB).__name__,type(data_service).__name__ if data_service else None)
+
+    def _load_bandit_stats(self) -> None:
+        loader = getattr(self.data_service, 'get_bandit_stats', None)
+        if not callable(loader):
+            return
+        try:
+            self.Bandit.load_stats(loader())
+        except Exception as exc:
+            log.warning("failed to load bandit statistics | error=%s", exc)
+
+    def _persist_bandit_stats(self) -> None:
+        saver = getattr(self.data_service, 'upsert_bandit_stats', None)
+        if not callable(saver):
+            return
+        try:
+            saver(self.Bandit.export_stats())
+        except Exception as exc:
+            log.warning("failed to persist bandit statistics | error=%s", exc)
 
     def _get_treatments(self, student_id: str) -> list[dict]:
         return self.data_service.get_treatments(student_id) or []
@@ -29,16 +48,24 @@ class Question_Selection_Service:
         return self.data_service.get_priors(student_id) or {}
 
     def get_candidate_questions(self,student_id:str)->dict:
-        treatments = self._get_treatments(student_id)
-        #unwrap flat treatment rows into query parameters
-        parameters=self._unwrap_treatments(treatments, self._get_diagnoses(student_id))
-        #send a query request to the match service
+        return self._candidate_questions(
+            self._get_treatments(student_id),
+            self._get_diagnoses(student_id),
+            student_id,
+        )
+
+    def get_candidate_questions_for_profile(self, profile, treatments: list[dict]) -> dict:
+        return self._candidate_questions(
+            treatments, list(profile.diagnoses), self._profile_key(profile))
+
+    def _candidate_questions(self, treatments, diagnoses, context_id: str) -> dict:
+        parameters=self._unwrap_treatments(treatments, diagnoses)
         candidates=self.data_service.query(parameters) or {}
-        log.info("get_candidate_questions | student_id=%s conditions=%d matches=%d",
-                 student_id,len(parameters),len(candidates))
+        log.info("get_candidate_questions | context=%s conditions=%d matches=%d",
+                 context_id,len(parameters),len(candidates))
         if not candidates:
-            log.warning("no candidate questions matched | student_id=%s conditions=%s",
-                        student_id,parameters)
+            log.warning("no candidate questions matched | context=%s conditions=%s",
+                        context_id,parameters)
         return candidates
 
     def _unwrap_treatments(self, treatments: list[dict], diagnoses: list[str]) -> list[dict]:
@@ -106,15 +133,34 @@ class Question_Selection_Service:
         }
 
     def get_optimal_set(self,student_id:str)->pd.DataFrame:
-        candidates=self.get_candidate_questions(student_id)
+        return self._rank_candidates(
+            self.get_candidate_questions(student_id),
+            self._get_priors(student_id),
+            student_id,
+        )
+
+    def get_optimal_set_for_profile(self, profile, treatments: list[dict]) -> pd.DataFrame:
+        candidates = self.get_candidate_questions_for_profile(profile, treatments)
+        return self._rank_candidates(
+            candidates,
+            dict(profile.priors),
+            self._profile_key(profile),
+        )
+
+    @staticmethod
+    def _profile_key(profile) -> str:
+        return 'group:' + ','.join(sorted(profile.player_ids))
+
+    def _rank_candidates(self, candidates: dict, priors: dict, context_id: str) -> pd.DataFrame:
         if not candidates:
             return pd.DataFrame({'q_id':[],'score':[]})
-        student_context={'id':student_id,'priors':self._get_priors(student_id)}
+        student_context={'id':context_id,'priors':priors}
         question_contexts=build_question_context(candidates.values())
         selected=self.Bandit.select(student_context,question_contexts)
-        log.info("get_optimal_set | student_id=%s scored=%d selected=%d",
-                 student_id,len(question_contexts),len(selected))
+        log.info("get_optimal_set | context=%s scored=%d selected=%d",
+                 context_id,len(question_contexts),len(selected))
         return selected
 
     def update(self,student_context:dict,question_contexts:pd.DataFrame,rewards:list)->None:
         self.Bandit.update(student_context,question_contexts,rewards)
+        self._persist_bandit_stats()

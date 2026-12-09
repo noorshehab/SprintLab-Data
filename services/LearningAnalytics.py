@@ -6,7 +6,9 @@ from uuid import uuid4
 
 from services.Data_service import Data_Service
 from services.Match_Service import Match_Service
+from services.MatchPlayersService import MatchPlayersService
 from services.Treatment_service import Treatment_Service
+from services.answer_tagging import derive_atags, resolve_option
 from services.behavioral_diagnosis.behavioral_diagnosis_engine import (
     behavioral_diagnosis_engine,
 )
@@ -53,6 +55,7 @@ class LearningAnalytics:
         treatment_service: Treatment_Service | None = None,
         selection_service: Question_Selection_Service | None = None,
         match_service: Match_Service | None = None,
+        match_players_service: MatchPlayersService | None = None,
         calibration_window: int = 10,
     ) -> None:
         self.data_service = data_service
@@ -62,8 +65,10 @@ class LearningAnalytics:
         self.treatment_service = treatment_service or Treatment_Service(data_service)
         self.selection_service = selection_service or Question_Selection_Service(
             ContextualBandit(), data_service)
+        self.match_players_service = match_players_service or MatchPlayersService(data_service)
         self.match_service = match_service or Match_Service(
-            self.selection_service, data_service)
+            self.selection_service, data_service,
+            match_players=self.match_players_service)
         self.calibration_window = calibration_window
 
     #--- ingestion ------------------------------------------------------
@@ -158,9 +163,25 @@ class LearningAnalytics:
         return result
 
     def complete_match(self, match: dict) -> dict[str, Any]:
-        student_id = match['studentId']
-        match_id = match['matchId']
-        responses = [self._dict_answer_tuple(a, match_id) for a in match['answers']]
+        player_ids = match.get('playerIds') or [match['studentId']]
+        if len(player_ids) == 1:
+            return self._complete_player(
+                player_ids[0], match['matchId'], match['answers'])
+
+        results = {}
+        for player_id in player_ids:
+            answers = [
+                answer for answer in match['answers']
+                if (answer.get('studentId') or player_ids[0]) == player_id
+            ]
+            if answers:
+                results[player_id] = self._complete_player(
+                    player_id, match['matchId'], answers)
+        return self._aggregate_completion(results)
+
+    def _complete_player(self, student_id: str, match_id: str,
+                         answers: list[dict]) -> dict[str, Any]:
+        responses = [self._dict_answer_tuple(a, match_id) for a in answers]
 
         priors_before = dict(self.data_service.get_priors(student_id))
         processed = self.process_responses(student_id, responses)
@@ -204,8 +225,49 @@ class LearningAnalytics:
             'updatedTreatmentPlan': constraints,
         }
 
+    def _aggregate_completion(self, results: dict[str, dict[str, Any]]) -> dict[str, Any]:
+        if not results:
+            return {
+                'deltaMastery': {},
+                'updatedPriors': {},
+                'behavioralScores': [],
+                'updatedTreatmentPlan': [],
+            }
+        behavioral_scores = []
+        constraints = []
+        seen_constraints = set()
+        for player_id, result in results.items():
+            for score in result['behavioralScores']:
+                behavioral_scores.append({**score, 'studentId': player_id})
+            for row in result['updatedTreatmentPlan']:
+                key = repr(sorted(row.items()))
+                if key not in seen_constraints:
+                    seen_constraints.add(key)
+                    constraints.append(row)
+        return {
+            'deltaMastery': self._mean_dict(result['deltaMastery'] for result in results.values()),
+            'updatedPriors': self._mean_dict(result['updatedPriors'] for result in results.values()),
+            'behavioralScores': behavioral_scores,
+            'updatedTreatmentPlan': constraints,
+        }
+
+    @staticmethod
+    def _mean_dict(dicts) -> dict[str, float]:
+        buckets: dict[str, list[float]] = {}
+        for values in dicts:
+            for key, value in values.items():
+                try:
+                    buckets.setdefault(key, []).append(float(value))
+                except (TypeError, ValueError):
+                    continue
+        return {key: round(sum(values) / len(values), 4)
+                for key, values in buckets.items() if values}
+
     def create_match(self, student_id: str) -> tuple[list, list, list]:
         return self.match_service.set_match(student_id)
+
+    def create_group_match(self, player_ids: list[str], group_size: int) -> list[dict]:
+        return self.match_service.set_group_matches(player_ids, group_size)
 
     def _refresh_treatment_plan(self, student_id: str, had_plan: bool) -> list[dict]:
         if had_plan:
@@ -225,11 +287,10 @@ class LearningAnalytics:
 
         if error is None:
             error = self._calculate_error(question, response)
-        if atag is None:
-            atag = self._calculate_atag(question, response, error)
+        atags = derive_atags(question, response, error)
 
         return (match_id, date, q_id, response, error, timeout, time,
-                stress_triggers, hints_used, atag)
+                stress_triggers, hints_used, atags)
 
     @staticmethod
     def _dict_answer_tuple(answer: dict, match_id: str) -> tuple:
@@ -257,38 +318,19 @@ class LearningAnalytics:
 
     def _calculate_error(self, question, response) -> bool:
         question_type = getattr(question, 'question_type', 'mcq')
+        normalized = str(question_type or 'mcq').strip().lower()
 
-        if question_type == 'mcq':
-            if isinstance(response, int) and 0 <= response < len(question.options):
-                return bool(question.options[response].is_correct)
-            if isinstance(response, str):
-                target = response.strip()
-                for opt in question.options:
-                    if (opt.option_id == target
-                            or opt.option_id.endswith(f"_{target}")
-                            or opt.option_id.endswith(target)):
-                        return bool(opt.is_correct)
-                for opt in question.options:
-                    if str(opt.content).strip().lower() == target.lower():
-                        return bool(opt.is_correct)
-            return False
-        if question_type == 'true_false':
-            target = str(response).strip().lower()
-            for opt in question.options:
-                if opt.option_id.lower() == target:
-                    return bool(opt.is_correct)
-            for opt in question.options:
-                if str(opt.content).strip().lower() == target:
-                    return bool(opt.is_correct)
-            return False
-        if question_type == 'ordering':
-            return self._check_ordering_correct(question, response)
-        if question_type == 'matching':
-            return self._check_matching_correct(question, response)
-        if question_type == 'fill_blank':
-            return self._check_fillblank_correct(question, response)
-        if question_type == 'drag_drop':
-            return self._check_drag_drop_correct(question, response)
+        if normalized in ('mcq', 'true_false'):
+            option = resolve_option(question, response)
+            return bool(option is not None and not option.is_correct)
+        if normalized == 'ordering':
+            return not self._check_ordering_correct(question, response)
+        if normalized == 'matching':
+            return not self._check_matching_correct(question, response)
+        if normalized == 'fill_blank':
+            return not self._check_fillblank_correct(question, response)
+        if normalized == 'drag_drop':
+            return not self._check_drag_drop_correct(question, response)
         return False
 
     def _check_ordering_correct(self, question, response) -> bool:
@@ -333,75 +375,3 @@ class LearningAnalytics:
                 response_lower = [str(r).lower().strip() for r in response]
                 return response_lower == correct_answers
         return False
-
-    def _calculate_atag(self, question, response, error: bool) -> str:
-        if not error:
-            return "Correct"
-
-        question_type = getattr(question, 'question_type', 'mcq')
-        if question_type == 'mcq':
-            if isinstance(response, int) and 0 <= response < len(question.options):
-                opt = question.options[response]
-                if getattr(opt, 'content_gap_type', None):
-                    return opt.content_gap_type
-            if isinstance(response, str):
-                target = response.strip()
-                for opt in question.options:
-                    if (opt.option_id == target
-                            or opt.option_id.endswith(f"_{target}")
-                            or opt.option_id.endswith(target)):
-                        if getattr(opt, 'content_gap_type', None):
-                            return opt.content_gap_type
-            return "Gap_Prior"
-        if question_type == 'true_false':
-            for opt in question.options:
-                if opt.is_correct and getattr(opt, 'content_gap_type', None):
-                    return opt.content_gap_type
-            return "Gap_Prior"
-        if question_type == 'ordering':
-            return self._atag_ordering(question, response)
-        if question_type == 'matching':
-            return self._atag_matching(question, response)
-        if question_type == 'fill_blank':
-            return "Gap_Absence"
-        if question_type == 'drag_drop':
-            return self._atag_drag_drop(question, response)
-        return "Gap_Prior"
-
-    def _atag_ordering(self, question, response) -> str:
-        if not isinstance(response, list):
-            return "Gap_Prior"
-        correct_order = [opt.content for opt in sorted(
-            question.options, key=lambda x: getattr(x, 'display_order', 0))]
-        if len(response) != len(correct_order):
-            return "Gap_Prior"
-        swap_count = sum(1 for r, c in zip(response, correct_order) if r != c)
-        return "Gap_Prior" if swap_count == 1 else "Gap_Absence"
-
-    def _atag_matching(self, question, response) -> str:
-        if not isinstance(response, dict):
-            return "Gap_Prior"
-        for left, right in zip(response.get('left_items', []),
-                               response.get('right_items', [])):
-            for opt in question.options:
-                if opt.is_correct:
-                    parts = str(opt.content).split(' - ')
-                    if len(parts) == 2:
-                        if left == parts[0].strip() and right != parts[1].strip():
-                            return "Gap_Concept"
-        return "Gap_Prior"
-
-    def _atag_drag_drop(self, question, response) -> str:
-        if not isinstance(response, list):
-            return "Gap_Absence"
-        for opt in question.options:
-            if opt.is_correct:
-                correct_answers = [a.strip().lower() for a in str(opt.content).split(',')]
-                response_lower = [str(r).lower().strip() for r in response]
-                if len(response_lower) != len(correct_answers):
-                    return "Gap_Absence"
-                opposite_count = sum(1 for r, c in zip(response_lower, correct_answers)
-                                     if r != c)
-                return ("Gap_Misconception" if opposite_count == 1
-                        else "Gap_Absence")
-        return "Gap_Absence"

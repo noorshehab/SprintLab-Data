@@ -1,13 +1,15 @@
 """In-memory DataRepository - the original Data_Service dict logic, verbatim.
 
-Single-process reference implementation; swap for SqlAlchemyRepository
-(PostgreSQL) without touching anything above the seam.
+Single-process reference implementation; the MySQL backend is
+SqlAlchemyRepository, with no changes above the seam.
 """
 from __future__ import annotations
+import copy
 import time
 from typing import Any
 
 from services.log_setup import get_logger
+from services.answer_tagging import normalize_atags
 from services.Entities import Question, SkillCluster, Student, PreHint, PostHint, Unit, Lesson, LearningObjective
 from services.question_schema import resolve_attribute
 from services.storage.base import DataRepository
@@ -26,7 +28,9 @@ class InMemoryRepository(DataRepository):
         self.learning_objectives: dict[str, LearningObjective] = {}
         self.pre_hints: dict[str, PreHint] = {}
         self.post_hints: dict[str, PostHint] = {}
+        self.post_feedback_cache: dict[str, dict[str, Any]] = {}
         self.diagnostic_thresholds: dict[str, dict[str, Any]] = {}
+        self.bandit_stats: dict[str, dict[str, Any]] = {}
 
     #--- students -------------------------------------------------------
     def add_student(self, student_id: str) -> None:
@@ -112,7 +116,8 @@ class InMemoryRepository(DataRepository):
             hints_used = response[8] if len(response) > 8 else 0
             atag = response[9] if len(response) > 9 else None
             stu.add_response(match_id, date, q_id, response_value, error, timeout,
-                             response_time, stress_triggers, hints_used, atag)
+                             response_time, stress_triggers, hints_used,
+                             normalize_atags(atag))
 
     def add_diagnosis(self, student_id: str, diagnoses: list,
                       deltas: dict | None = None,
@@ -143,6 +148,7 @@ class InMemoryRepository(DataRepository):
         records = []
         for response in self.get_responses(student_id):
             match_id, date, q_id, value, error, timeout, response_time, stress, hints, atag = response
+            tags = normalize_atags(atag)
             records.append({
                 'matchId': match_id,
                 'date': date,
@@ -154,7 +160,8 @@ class InMemoryRepository(DataRepository):
                 'responseTimeSeconds': float(response_time or 0.0),
                 'stressTrigger': int(stress or 0),
                 'hintsUsed': int(hints or 0),
-                'answerTag': atag,
+                'answerTag': tags[0] if tags else None,
+                'answerTags': tags,
             })
         return records
 
@@ -313,14 +320,14 @@ class InMemoryRepository(DataRepository):
             if hasattr(q, attr_name):
                 val = getattr(q, attr_name)
                 # Ensure numeric attributes are never None to prevent crashes in comparisons
-                if attr_name in ('difficulty_level', 'p_g', 'p_s', 'p_t', 'cognitive_load', 'cognitive_load_index'):
+                if attr_name in ('difficulty_level', 'p_g', 'p_s', 'p_t', 'cognitive_load', 'cognitive_load_index', 'time_pressure_index'):
                     return val if val is not None else 0.0
                 return val
             #case-insensitive fallback (validated in _validate_attributes)
             for existing in vars(q):
                 if existing.lower() == str(name).lower():
                     val = getattr(q, existing)
-                    if attr_name in ('difficulty_level', 'p_g', 'p_s', 'p_t', 'cognitive_load', 'cognitive_load_index'):
+                    if attr_name in ('difficulty_level', 'p_g', 'p_s', 'p_t', 'cognitive_load', 'cognitive_load_index', 'time_pressure_index'):
                         return val if val is not None else 0.0
                     return val
             return None
@@ -366,6 +373,23 @@ class InMemoryRepository(DataRepository):
         return {row['diagnosis_id']: dict(row)
                 for row in self.diagnostic_thresholds.values()}
 
+    #--- bandit statistics ------------------------------------------------
+    @staticmethod
+    def _bandit_key(context_key: Any) -> str:
+        return f"{float(context_key):.2f}"
+
+    def get_bandit_stats(self) -> dict[str, dict[str, Any]]:
+        return {key: dict(value) for key, value in self.bandit_stats.items()}
+
+    def upsert_bandit_stats(self, stats: dict[str, dict[str, Any]]) -> None:
+        for context_key, value in stats.items():
+            key = self._bandit_key(context_key)
+            self.bandit_stats[key] = {
+                'count': int(value.get('count', 0)),
+                'mean': float(value.get('mean', 0.0)),
+                'm2': float(value.get('m2', 0.0)),
+            }
+
     #--- post-hints -------------------------------------------------------
     def add_post_hint(self, post_hint: PostHint) -> None:
         self.post_hints[post_hint.id] = post_hint
@@ -379,5 +403,30 @@ class InMemoryRepository(DataRepository):
 
     def list_post_hints(self) -> list[PostHint]:
         return list(self.post_hints.values())
+
+    #--- post-feedback cache ----------------------------------------------
+    def get_post_feedback(self, cache_key: str) -> dict[str, Any] | None:
+        cached = self.post_feedback_cache.get(cache_key)
+        return copy.deepcopy(cached) if cached is not None else None
+
+    def upsert_post_feedback(
+        self,
+        cache_key: str,
+        pipeline_type: str,
+        template_version: str,
+        model: str,
+        question_id: str | None,
+        answer_id: str | None,
+        post_feedback: dict[str, Any],
+    ) -> None:
+        self.post_feedback_cache[cache_key] = {
+            'cache_key': cache_key,
+            'pipeline_type': pipeline_type,
+            'template_version': template_version,
+            'model': model,
+            'question_id': question_id,
+            'answer_id': answer_id,
+            'post_feedback': copy.deepcopy(post_feedback),
+        }
 
     #--- play-hints -------------------------------------------------------

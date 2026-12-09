@@ -142,6 +142,20 @@ def test_derive_features_defaults_missing_numeric_features():
     enriched = derive_features(df)
     assert enriched['variables_count'].tolist() == [0]
     assert enriched['logical_steps'].tolist() == [0]
+    assert enriched['theoretical_time'].tolist() == [30.0]
+    assert enriched['time_pressure_index'].tolist() == [1]
+
+
+def test_time_pressure_uses_explicit_theoretical_time():
+    df = pd.DataFrame({
+        'question_id': ['q1', 'q2', 'q3'],
+        'Question_Text': ['a question', 'another question', 'third question'],
+        'Logical_Steps': [1, 2, 3],
+        'theoretical_time': [10, 30, 60],
+    })
+    enriched = derive_features(df)
+    assert enriched['theoretical_time'].tolist() == [10, 30, 60]
+    assert enriched['time_pressure_index'].tolist() == [5, 2, 1]
 
 
 def test_source_provided_variables_count_wins():

@@ -27,8 +27,9 @@ the collaborating components with explicit constructor injection:
                └─────────────────────────────────────┘
 
       Match_Service ──► Question_Selection_Service ──► ContextualBandit
-            ▲
-            └── direct update('priors_updated', ...) from LearningAnalytics
+            │  ▲
+            │  └── direct update('priors_updated', ...) from LearningAnalytics
+            └──► MatchPlayersService (waiting players -> similarity groups)
 ```
 
 There is **no mediator and no command bus**. Components call `Data_Service`
@@ -42,9 +43,10 @@ the legacy `Publisher`/`Subscriber` ABCs, but `LearningAnalytics` calls
   an alternative. Dependencies flow through constructors, never globals.
 - Engines hold a `data_service` reference; they do not reach back into
   `LearningAnalytics`.
-- `Match_Service` receives the same `Data_Service` and a
-  `Question_Selection_Service`. The selection service queries candidates
-  through the data facade.
+- `Match_Service` receives the same `Data_Service`, a
+  `Question_Selection_Service`, and a `MatchPlayersService`. The selection
+  service queries candidates through the data facade; the players service
+  groups waiting students by behavioral deltas.
 - Tests inject `Data_Service(repository=InMemoryRepository())` (or set
   `STORAGE_MODE=memory`) so no MySQL connection is opened.
 
@@ -71,6 +73,11 @@ the legacy `Publisher`/`Subscriber` ABCs, but `LearningAnalytics` calls
    treatment rows, ranks them with the bandit, then applies ordering-only
    treatments: flexibility → skill blocks + interleaving; attention_span →
    hardest-first with creep.
+8. For grouped matches, `MatchPlayersService` loads waiting players' latest
+   deltas, z-scores them across the pool, greedily forms nearest groups of
+   size `m`, and averages deltas/priors into an in-memory `MatchProfile`.
+   `Match_Service.set_match_for_profile` applies that collective profile
+   without writing synthetic student data.
 
 ### Forced diagnostics
 
@@ -108,6 +115,10 @@ Rules that keep the seam honest:
 - `get_last_diagnosis_timestamp` and `count_responses_since` are part of the
   repository contract because the diagnosis gate must be consistent across
   storage backends.
+- Global bandit upward statistics live in `BanditContextStats`
+  (`ContextKey`, `Count`, `MeanReward`, `M2`). The bandit loads them at
+  construction and `Question_Selection_Service.update` persists changed
+  aggregates through `Data_Service.upsert_bandit_stats`.
 
 ## Singletons & process model
 

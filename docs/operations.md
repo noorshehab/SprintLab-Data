@@ -31,6 +31,55 @@ Log output lives at `logs/sprintlab_log.txt` (rotating, 5 MB × 3 backups).
 **Windows venv from WSL**: always `./.venv/Scripts/python.exe`; there is no
 `bin/`. From Windows shells it's a normal venv.
 
+## Deployment and promotion
+
+Three long-lived branches, one environment each:
+
+| Branch | Environment | Workflow | Container / port on the VM | Database |
+|---|---|---|---|---|
+| `development` | staging (`learning-intelligence-staging-api.noxed.tech`) | `deploy_dev.yml` | `sprintlab-api-dev`, 127.0.0.1:8000, `~/SprintLabData-dev` | `vars.DEV_DB_NAME` |
+| `production` | production (`vars.PROD_DOMAIN`) | `deploy_prod.yml` | `sprintlab-api-prod`, 127.0.0.1:8001, `~/SprintLabData-prod` | `vars.PROD_DB_NAME` |
+
+nginx on the VM routes each domain to its own port, so both run side by side.
+
+**Promotion flow**
+
+1. Feature branches merge into `development` by pull request. Each merge runs
+   the test suite, deploys staging and plays the run-through
+   (`scripts/runthrough.py`, students `rt-<timestamp>-…`) against it.
+2. When staging is good, open a pull request **development → production**.
+   Merge it (no squash, so production keeps development's history).
+3. The push to `production` runs `deploy_prod.yml`: the same test suite
+   (`tests.yml`), then the deploy job, which waits on the `production`
+   environment's required reviewers, then builds the image, applies
+   migrations (add-only), seeds thresholds and hints, starts the container
+   and checks `/health` locally and over HTTPS.
+4. Production gets a health check only. Never run the run-through or the
+   `--seed-questions` / `--question-set` options against it: they add data.
+
+`workflow_dispatch` re-runs a deploy by hand; the production deploy job only
+runs when started from the `production` branch.
+
+**Production settings (repo or `production` environment)**
+
+| Name | Kind | Notes |
+|---|---|---|
+| `PROD_DEPLOY_ENABLED` | variable | Set to `true` once the rows below, DNS and the environment's reviewers are in place. Until then a push to `production` runs the tests and skips the deploy. |
+| `PROD_DOMAIN` | variable | Required; the deploy fails fast if unset. DNS must point at the VM before the first deploy (certbot). |
+| `PROD_DB_NAME` | variable | Required; refused if equal to `DEV_DB_NAME`. |
+| `PROD_DB_PASSWORD` | secret | Optional; falls back to `DB_PASSWORD`. |
+| `PROD_DB_HOST`, `PROD_DB_PORT`, `PROD_DB_USER` | variables | Optional; fall back to `DB_HOST`, `DB_PORT`, `DB_USER`. |
+| `PROD_VM_HOST` | variable | Optional; SSH host, falls back to `DB_HOST` (same VM as staging). |
+| `OPENROUTER_API_KEY`, `SSH_KEY_VM`, `LETSENCRYPT_EMAIL`, `VM_USER` | shared | Same as staging. |
+
+Set required reviewers on the `production` environment (Settings →
+Environments) so a merge cannot deploy without a person approving it.
+
+**Image contents.** `.dockerignore` keeps the build context to `server/`,
+`services/` (including `services/storage/scripts/`, which the deploy runs) and
+`requirements/`; tests, docs, demo, notebooks, ML, experiments and the
+top-level `scripts/` stay out of the image.
+
 ## Hard limits today
 
 - **Single process.** Data_Service, MatchStore and JobStore are in-memory.

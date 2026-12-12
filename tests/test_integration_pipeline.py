@@ -80,12 +80,9 @@ def test_priors_update_reaches_bandit(pipeline):
     ds, _, match_service, _ = pipeline
     _seed_questions(ds)
     ds.add_student('S1')
-    student = ds.get_student('S1')
-    student.update_prior('KC-BIO-01', 0.5)
-    student.add_priors_record('t1', {'KC-BIO-01': 0.5})
-    student.add_priors_record('t2', {'KC-BIO-01': 0.75})
-
-    match_service.update('priors_updated', {'student_id': 'S1', 'questions': ['q0', 'q1']})
+    match_service.update('priors_updated', {
+        'student_id': 'S1', 'questions': ['q0', 'q1'],
+        'priors_before': {'KC-BIO-01': 0.5}, 'priors_after': {'KC-BIO-01': 0.75}})
 
     assert any(v['count'] > 0 for v in
                match_service.Q_S.Bandit.stats_by_context.values())

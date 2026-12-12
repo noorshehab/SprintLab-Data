@@ -49,7 +49,7 @@
   "language": 0.0,
   "working_memory": -0.05,
   "processing_speed": 0.0,
-  "attention_span": 4.0,
+  "attention_span": 0.0,
   "reasoning": -0.05,
   "impulsiveness": 0.1
  },
@@ -82,7 +82,7 @@
    "stress"
   ],
   "engine_also_flags": {
-   "attention_span": "attention_span tracks overall accuracy (mean run between errors); this profile's extra errors put it past the population mean (fires in 100% of calibration runs)",
+   "attention_span": "this profile's penalties land more often on the questions that end a match (stress cascades after a late error, rushing), which reads as fading within the match (fires in 56% of calibration runs)",
    "frustration": "a post-error cascade is exactly what the engine's frustration metric measures (fires in 94% of calibration runs)"
   },
   "xfail": {
@@ -96,7 +96,7 @@
    "matches": 20,
    "error_rate": 0.706,
    "fired": {
-    "attention_span": 1.0,
+    "attention_span": 0.5625,
     "flexibility": 0.625,
     "frustration": 0.9375,
     "processing_speed": 0.0625,
@@ -109,7 +109,7 @@
     "working_memory": -0.062,
     "processing_speed": -0.002,
     "flexibility": -0.143,
-    "attention": 1.438,
+    "attention": -0.371,
     "reasoning": -0.066,
     "frustration": -0.448,
     "stress_ratio": 1.662,

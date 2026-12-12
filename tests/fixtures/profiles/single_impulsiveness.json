@@ -42,7 +42,7 @@
   "working_memory": -0.05,
   "processing_speed": 0.0,
   "flexibility": 0.0,
-  "attention_span": 4.0,
+  "attention_span": 0.0,
   "reasoning": -0.05,
   "stress": 1.0
  },
@@ -70,7 +70,7 @@
    "language": "single-run noise: with 200 answers on 27 questions this metric's spread between runs is wider than the gap between this student and the cutoff (the cutoff is the impaired population's mean, so a student well clear of it on average still crosses it in some runs) (fires in 31% of calibration runs)",
    "processing_speed": "single-run noise: with 200 answers on 27 questions this metric's spread between runs is wider than the gap between this student and the cutoff (the cutoff is the impaired population's mean, so a student well clear of it on average still crosses it in some runs) (fires in 31% of calibration runs)",
    "flexibility": "single-run noise: with 200 answers on 27 questions this metric's spread between runs is wider than the gap between this student and the cutoff (the cutoff is the impaired population's mean, so a student well clear of it on average still crosses it in some runs) (fires in 31% of calibration runs)",
-   "attention_span": "single-run noise: with 200 answers on 27 questions this metric's spread between runs is wider than the gap between this student and the cutoff (the cutoff is the impaired population's mean, so a student well clear of it on average still crosses it in some runs) (fires in 44% of calibration runs)"
+   "attention_span": "single-run noise: with 200 answers on 27 questions this metric's spread between runs is wider than the gap between this student and the cutoff (the cutoff is the impaired population's mean, so a student well clear of it on average still crosses it in some runs) (fires in 25% of calibration runs)"
   },
   "xfail": {},
   "calibration": {
@@ -78,7 +78,7 @@
    "matches": 20,
    "error_rate": 0.361,
    "fired": {
-    "attention_span": 0.4375,
+    "attention_span": 0.25,
     "flexibility": 0.3125,
     "impulsiveness": 1.0,
     "language": 0.3125,
@@ -91,7 +91,7 @@
     "working_memory": -0.087,
     "processing_speed": -0.075,
     "flexibility": 0.005,
-    "attention": 2.789,
+    "attention": -0.232,
     "reasoning": -0.181,
     "frustration": -0.121,
     "stress_ratio": 1.083,

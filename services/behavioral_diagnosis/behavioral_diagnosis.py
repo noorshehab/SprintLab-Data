@@ -12,8 +12,11 @@ DEFAULT_PARAMETERS = {
         'mean': -0.1933, 'std': 0.0705, 'sample_size': 2891, 'test_type': 'ci'},
     'language': {
         'mean': -0.1668, 'std': 0.0673, 'sample_size': 2891, 'test_type': 'ci'},
+    # per-match focus span vs chance (scripts/behavioral_da/sustained_attention.py,
+    # train_student_responses.csv, lowest quartile); replaced 2.679/0.546 from
+    # the old whole-history window metric
     'attention_span': {
-        'mean': 2.679, 'std': 0.546, 'sample_size': 2891, 'test_type': 'ci'},
+        'mean': -0.3651, 'std': 0.2688, 'sample_size': 2891, 'test_type': 'ci'},
     'flexibility': {
         'mean': -0.0705, 'std': 0.0322, 'sample_size': 2891, 'test_type': 'ci'},
     # (edited by mostafa nashaat reason: adding frustration threshold parameters using 2nd pass logic on train set)
@@ -161,22 +164,64 @@ def switch(df):
 
     return stay_error-switch_error
 
-#sustained attention 
+#sustained attention
+MATCH_LENGTH = 10          # questions per match; also the block size when no match ids
+MIN_MATCH_ANSWERS = 5      # shorter matches say nothing about fading
+
+
+def _trailing_errors(errors):
+    """Length of the unbroken run of errors that ends the match."""
+    n = 0
+    for e in reversed(errors):
+        if not e:
+            break
+        n += 1
+    return n
+
+
+def match_focus_spans(errors_by_match, error_rate):
+    """Per match: how far into the match the student gets before their error
+    rate within the match starts rising for good, minus how far a student
+    with the same accuracy and no fading would get by chance.
+
+    Within a match the running error rate drops with every correct answer,
+    so the point after which it only rises is the last correct answer: the
+    focus span is the number of answers before the final unbroken run of
+    errors. A student with error rate p and no fading ends a match of n
+    answers with k or more errors in a row with probability p^k, so their
+    expected span is n - sum(p^k, k=1..n). Spread-out errors give ~0
+    whatever the accuracy; errors bunched at the end give a negative value.
+    """
+    p = float(error_rate)
+    spans = []
+    for errors in errors_by_match:
+        n = len(errors)
+        if n < MIN_MATCH_ANSWERS:
+            continue
+        observed = n - _trailing_errors(errors)
+        expected = n - sum(p ** k for k in range(1, n + 1))
+        spans.append(observed - expected)
+    return spans
+
+
+def _errors_by_match(df):
+    if 'match_id' in df.columns and df['match_id'].notna().all():
+        ordered = df.sort_values('timestamps', kind='stable') if 'timestamps' in df.columns else df
+        return [g['error'].astype(int).tolist()
+                for _, g in ordered.groupby('match_id', sort=False)]
+    errors = df['error'].astype(int).tolist()
+    return [errors[i:i + MATCH_LENGTH] for i in range(0, len(errors), MATCH_LENGTH)]
+
+
 def attention(df):
-    df['cum_error'] = df['error'].expanding().mean()
-
-    df['error_increased'] = df['cum_error'].transform(
-            lambda x: x > x.shift()
-        )
-    
-    df['window_id'] = df['error_increased'].cumsum()
-    
-    # Count questions per window per student
-    window_counts = df.groupby('window_id').size().reset_index(name='window_length')
-  
-    attn_span= window_counts['window_length'].mean()
-    return attn_span
-
+    """Sustained attention: mean per-match focus span relative to chance
+    (questions; lower is worse, 0 = no fading). See match_focus_spans."""
+    if df.empty or 'error' not in df.columns:
+        return np.nan
+    spans = match_focus_spans(_errors_by_match(df), df['error'].astype(int).mean())
+    if not spans:
+        return np.nan
+    return float(np.mean(spans))
 #effort
 # (edited by mostafa nashaat reason: function to calculate frustration delta using isolated mistake logic)
 def frustration_delta(df):

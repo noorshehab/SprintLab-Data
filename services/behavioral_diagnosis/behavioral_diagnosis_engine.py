@@ -93,6 +93,8 @@ class behavioral_diagnosis_engine:
                 question, 'cognitive_load', None)
             row['stress_triggers'] = stress_triggers
             row['timestamps'] = i
+            # attention measures fading within each match
+            row['match_id'] = response[0]
             row['atag'] = atags[0] if atags else None
             row['atags'] = atags
 

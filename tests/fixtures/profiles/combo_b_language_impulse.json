@@ -49,7 +49,7 @@
   "working_memory": -0.05,
   "processing_speed": 0.0,
   "flexibility": 0.0,
-  "attention_span": 4.0,
+  "attention_span": 0.0,
   "reasoning": -0.05,
   "stress": 1.0
  },
@@ -79,8 +79,8 @@
   ],
   "engine_also_flags": {
    "processing_speed": "time-pressure overlaps the questions this profile misses (fires in 56% of calibration runs)",
-   "attention_span": "attention_span tracks overall accuracy (mean run between errors); this profile's extra errors put it past the population mean (fires in 100% of calibration runs)",
-   "reasoning": "reasoning_level comes from Bloom level and logical steps; the questions this profile misses are mostly high-Bloom ones (fires in 88% of calibration runs)"
+   "reasoning": "reasoning_level comes from Bloom level and logical steps; the questions this profile misses are mostly high-Bloom ones (fires in 88% of calibration runs)",
+   "attention_span": "single-run noise: with 200 answers on 27 questions this metric's spread between runs is wider than the gap between this student and the cutoff (the cutoff is the impaired population's mean, so a student well clear of it on average still crosses it in some runs) (fires in 25% of calibration runs)"
   },
   "xfail": {},
   "calibration": {
@@ -88,7 +88,7 @@
    "matches": 20,
    "error_rate": 0.449,
    "fired": {
-    "attention_span": 1.0,
+    "attention_span": 0.25,
     "flexibility": 0.1875,
     "impulsiveness": 1.0,
     "language": 0.875,
@@ -101,7 +101,7 @@
     "working_memory": -0.11,
     "processing_speed": -0.121,
     "flexibility": 0.023,
-    "attention": 2.155,
+    "attention": -0.067,
     "reasoning": -0.362,
     "frustration": -0.134,
     "stress_ratio": 0.968,

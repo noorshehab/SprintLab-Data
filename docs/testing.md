@@ -1,6 +1,6 @@
 # Testing
 
-325 tests across 29 files: 318 run everywhere, 7 need a disposable MySQL
+336 tests across 30 files: 329 run everywhere, 7 need a disposable MySQL
 server. Strict `xfail`s record known bugs and known engine gaps (see below
 and docs/test_profiles.md). Run from the repo root:
 
@@ -68,8 +68,8 @@ students.
 |---|---|---|
 | `tests/unit/test_bkt_logic.py` | 24 | **The learning math contract**: correct raises priors, wrong lowers them, correct ≥ wrong, monotonic in prior, degenerate inputs finite, engine clamps to [0.01, 0.99] under 200-right/400-wrong hammering, alternating answers track direction step by step. *Caught: the original update formula raised low priors on wrong answers.* |
 | `tests/unit/test_kt_calibration.py` | 6 | `calibrate_priors`: ±10% per answer on the direct skill, clamping, first window only, similar skills move the same way. The xfail records that similar skills are scaled from the direct skill's prior, not their own. |
-| `tests/unit/test_diagnosis_rules.py` | 19 | One test per behavioral diagnosis (all 9) with a small response frame that triggers it. Default thresholds are locked (7 CI rows, stress 2.0, impulsiveness 0.33). Also covers CI and threshold boundaries, NaN → no diagnosis, and DB thresholds overriding defaults. |
-| `tests/unit/test_diagnosis_to_treatment.py` | 6 | Responses → real engine → Treatment_Service. A short attention span gets a stronger-than-mild treatment, working memory is diagnosed from stored cognitive load, and every banded diagnosis scores severity on its diagnosed side. *Caught: attention bands ran the wrong way, and working memory never fired.* |
+| `tests/unit/test_diagnosis_rules.py` | 23 | One test per behavioral diagnosis (all 9) with a small response frame that triggers it. Default thresholds are locked (7 CI rows, stress 2.0, impulsiveness 0.33). Also covers CI and threshold boundaries, NaN → no diagnosis, and DB thresholds overriding defaults. |
+| `tests/unit/test_diagnosis_to_treatment.py` | 6 | Responses → real engine → Treatment_Service. Fading late in every match gets a stronger-than-mild attention treatment, working memory is diagnosed from stored cognitive load, and every banded diagnosis scores severity on its diagnosed side. *Caught: attention bands ran the wrong way, and working memory never fired.* |
 | `tests/unit/test_diagnosis_gating.py` | 4 | First diagnosis at 100 responses, re-diagnosis only after 10 since the last diagnosis, forced runs bypass both gates. |
 | `tests/unit/test_treatment_bands.py` | 18 | Severity-band resolver: CI cutoff, lower-is-worse direction for all four banded diagnoses, 1σ/2σ boundaries, missing thresholds, treatment values per band. |
 | `tests/unit/test_treatment_service.py` | 20 | Treatment rows from diagnoses and gaps, severe default without history, banded working-memory load, time pressure, interleave and creep levels, recomputation in both directions, stale row removal, profile-wide plans. |
@@ -77,7 +77,7 @@ students.
 | `tests/unit/test_schema_alignment.py` | 3 | Entity tables **and column names** match the migration DDL; no play-hint table. |
 | `tests/unit/test_migration_upgrades.py` | 2 | The upgrade that adds Mean/Std/SampleSize/TestType to an original-layout DiagnosticThresholds table; a current table needs nothing. |
 | `tests/unit/test_match_ordering.py` | 23 | Serving order: flexibility blocks (skill cluster, lesson fallback, random pool, min 3), interleave levels 0-3, attention hardest-first with creep 0-3, combined block + creep, ordering-only treatments never reach the DB, never drops or duplicates. |
-| `tests/unit/test_match_service.py` | 8 | `set_match` output and skill blocks, attention creep, grouped profile dispatch, reward computation from priors windows. |
+| `tests/unit/test_match_service.py` | 8 | `set_match` output and skill blocks, attention creep, grouped profile dispatch, reward from mastery before vs after a match. |
 | `tests/unit/test_match_hints.py` | 9 | Per-question pre-hint placement (flexibility at a new block, language, working memory, impulsiveness), the static stress post-feedback, seed data, threshold-seed idempotency. |
 | `tests/unit/test_match_players.py` | 6 | Grouping waiting players: dedupe, z-scored delta vectors, distance grouping, partial groups, profile aggregation, edge cases. |
 | `tests/unit/test_question_selection.py` | 8 | Plan → conditions (ordering-only rows skipped), query passthrough, empty-candidate safety, profile priors/treatments, bandit ranking, reward absorption. |
@@ -91,6 +91,7 @@ students.
 | `tests/api/test_endpoints.py` | 8 | HTTP lifecycle: batch insert + reprocessing, mandatory explanation, misconception tags, ATags, diagnostics job, single and grouped matches, answers → complete. |
 | `tests/api/test_routes.py` | 10 | Routes the lifecycle doesn't reach: student state, treatments GET/POST/PUT, pre/post hints, curriculum and skills, `/questions/query`, 404/400 paths, `preHintIds` + stress post-hint in match creation, grouped match completion. |
 | `tests/db/test_mysql_pipeline.py` | 7 | Real MySQL: migration → indexes → procedures → both seeds on an empty database, idempotent re-run, upgrade of the original thresholds layout, SqlAlchemyRepository round trip (diagnosis runs, hint text), content gaps clearing and gap Topic per skill. One xfail (below). |
+| `tests/sim/test_bandit_learning.py` | 7 | The selection bandit learns from every completed match (single and group, without diagnoses): reward = mastery change on the question's skills before vs after the match, missing skills left out, stats persisted, a bandit failure never fails the match. |
 | `tests/unit/test_pipeline_wiring.py` | 5 | Hints loaded from a database keep their text; the pipeline's language tags (supplied tags win) and time pressure are stored; the MySQL query honours a gap's skill. |
 | `tests/sim/test_simulated_profiles.py` | 63 | Every Treatments Layout profile (19) simulated 5 × 200 answers on the 27-question test set through the real services: true positives, true negatives, treatment bands, BKT tolerance. Known engine gaps are strict xfails with the reason. See docs/test_profiles.md. |
 | `tests/sim/test_api_simulation.py` | 3 | The question set loads through the curriculum + batch routes; two profiles play real matches over the API (selection included) and get their diagnosis. |
@@ -109,8 +110,8 @@ it has to flip the test.
    second update within the same second overwrites the expired version and
    priors history loses it.
 3. `tests/sim/test_simulated_profiles.py`: profile checks the engine cannot
-   pass on this question set (attention span is 1 / error rate, so it fires on
-   low accuracy; overlapping derived features; BKT per-skill whipsaw). Strict
+   pass on this question set (overlapping derived features; BKT per-skill
+   whipsaw). Strict
    when the calibration shows the check failing, non-strict when marginal.
    Details per profile in docs/test_profiles.md.
 

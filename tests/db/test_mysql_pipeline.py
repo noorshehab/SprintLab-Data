@@ -175,7 +175,7 @@ def test_repository_round_trip(test_db):
 
     thresholds = repo.get_diagnostic_thresholds()
     assert thresholds['stress']['threshold'] == pytest.approx(2.0)
-    assert thresholds['attention_span']['mean'] == pytest.approx(2.679, abs=1e-3)
+    assert thresholds['attention_span']['mean'] == pytest.approx(-0.3651, abs=1e-4)
     assert thresholds['attention_span']['test_type'] == 'ci'
 
     repo.create_treatment('S1', 'working_memory', 'cognitive_load', '<=', 2)
@@ -233,9 +233,10 @@ def test_latest_diagnosis_deltas_reach_treatment_bands(test_db):
     SigletonMeta._instances.clear()
     ds = Data_Service(repository=SqlAlchemyRepository())
     ds.add_student('S1')
-    # engine-shaped deltas: a short span that is a moderate case (not severe)
+    # engine-shaped deltas: an attention value 1.5 std under the cutoff is a
+    # moderate case (not severe)
     ds.add_diagnosis('S1', ['attention_span'],
-                     deltas={'attention': 2.0, 'stress_ratio': 1.0},
+                     deltas={'attention': -0.76, 'stress_ratio': 1.0},
                      timestamp='2026-01-01T00:00:00')
 
     plan = Treatment_Service(ds).set_treatment_plan('S1')

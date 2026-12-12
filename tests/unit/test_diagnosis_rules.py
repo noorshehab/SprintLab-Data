@@ -46,7 +46,7 @@ def test_default_parameters_are_locked():
     expected_ci = {
         'reasoning': (-0.1933, 0.0705, 2891),
         'language': (-0.1668, 0.0673, 2891),
-        'attention_span': (2.679, 0.546, 2891),
+        'attention_span': (-0.3651, 0.2688, 2891),
         'flexibility': (-0.0705, 0.0322, 2891),
         'frustration': (-0.2943, 0.0432, 1736),
         'working_memory': (-0.2232, 0.0479, 959),
@@ -116,14 +116,65 @@ def test_flexibility_errors_right_after_a_unit_switch():
     assert 'flexibility' in result['diagnoses']
 
 
-def test_attention_span_short_error_free_windows():
-    df = _frame(error=[i % 2 for i in range(N)])
+def _matches(per_match_errors, matches=10):
+    """Frame of `matches` 10-question matches with errors at the given
+    positions (0-based) in every match."""
+    errors = [1 if q in per_match_errors else 0 for _ in range(matches) for q in range(10)]
+    n = len(errors)
+    return _frame(error=errors, match_id=[f'm{i // 10}' for i in range(n)]) if n == N else \
+        pd.DataFrame({'error': errors, 'match_id': [f'm{i // 10}' for i in range(n)],
+                      'timestamps': list(range(n))})
+
+
+def test_attention_errors_bunched_late_in_each_match():
+    # same accuracy (3 errors a match): late errors are fading, spread are not
+    late = bd.attention(_matches({7, 8, 9}))
+    spread = bd.attention(_matches({1, 4, 7}))
+    assert late < spread
+    cutoff = bd.CI  # the CI rule itself: flagged below the lowest-quartile mean
+    row = DEFAULT_PARAMETERS['attention_span']
+    assert cutoff(late, row['mean'], row['std'], row['sample_size'])
+    assert not cutoff(spread, row['mean'], row['std'], row['sample_size'])
+
+
+def test_attention_late_errors_through_the_full_diagnosis():
+    df = _frame(error=[1 if i % 10 >= 7 else 0 for i in range(N)],
+                match_id=[f'm{i // 10}' for i in range(N)])
     result = diagnosis(df)
-    assert result['attention'] == pytest.approx(2.0, abs=0.1)
+    assert result['attention'] < -2
     assert 'attention_span' in result['diagnoses']
 
 
-def test_attention_span_long_windows_not_diagnosed():
+def test_attention_uniformly_weak_students_are_not_diagnosed():
+    # 300 students with half their answers wrong, independently of position,
+    # over 20 matches: on average no fading, and only chance flags (the old
+    # whole-history metric flagged every one of them)
+    rng = np.random.default_rng(0)
+    row = DEFAULT_PARAMETERS['attention_span']
+    values = []
+    for _ in range(300):
+        errors = (rng.random(200) < 0.5).astype(int).tolist()
+        values.append(bd.attention(pd.DataFrame({
+            'error': errors, 'match_id': [f'm{i // 10}' for i in range(200)],
+            'timestamps': list(range(200))})))
+    assert abs(np.mean(values)) < 0.05
+    flagged = np.mean([CI(v, row['mean'], row['std'], row['sample_size']) for v in values])
+    assert flagged < 0.15
+
+
+def test_attention_ignores_accuracy_when_errors_are_spread():
+    # 1, 3 and 5 errors a match, all spread out: none of them fade
+    for positions in ({4}, {1, 4, 7}, {0, 2, 4, 6, 8}):
+        value = bd.attention(_matches(positions))
+        assert value > DEFAULT_PARAMETERS['attention_span']['mean'], positions
+
+
+def test_attention_without_match_ids_uses_blocks_of_ten():
+    df = _matches({7, 8, 9}).drop(columns=['match_id'])
+    assert bd.attention(df) == pytest.approx(bd.attention(_matches({7, 8, 9})))
+
+
+def test_attention_no_errors_not_diagnosed():
     assert 'attention_span' not in _diagnosed(_frame())
 
 

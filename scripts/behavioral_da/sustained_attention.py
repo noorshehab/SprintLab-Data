@@ -1,164 +1,117 @@
-#imports
+"""Sustained attention thresholds.
+
+Metric (same function the engine uses, services/behavioral_diagnosis/
+behavioral_diagnosis.py::match_focus_spans): per match, how far into the
+match the student gets before their error rate within that match starts
+rising for good (the answers before the final unbroken run of errors), minus
+the span a student with the same accuracy and no fading would reach by
+chance. Averaged over the student's matches. Lower is worse; 0 = no fading.
+
+The training responses carry no match ids, so each student's answers (one
+row per answered question, in time order) are cut into consecutive blocks
+of MATCH_LENGTH (10, the product's match size); a short final block is
+dropped. The threshold is the mean/std over the lowest quartile of students,
+the population definition the other behavioral thresholds use.
+
+Usage:
+    python scripts/behavioral_da/sustained_attention.py [--training-set CSV]
+        [--out-dir DIR] [--no-plot]
+TRAINING_SET / EXPERIMENT_OUTPUTS in .env are the defaults.
+"""
+import argparse
+import os
+import sys
+
 import numpy as np
 import pandas as pd
-import seaborn as sns
-import matplotlib.pyplot as plt
-import os
 from dotenv import load_dotenv
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
+from services.behavioral_diagnosis.behavioral_diagnosis import (  # noqa: E402
+    MATCH_LENGTH, match_focus_spans)
+
 load_dotenv()
 
-#load files
-responses=pd.read_csv(os.getenv('TRAINING_SET'))
-results_path=os.getenv("EXPERIMENT_OUTPUTS")
 
 def calculate_sustained_attention(df):
-    """
-    Calculate sustained attention metrics for each student.
-    - error_rate: cumulative error rate up to each question
-    - longest_window: longest streak of questions before error rate increases
-    """
-    
-    # Sort by student and timestamp
-    df = df.sort_values(['uid', 'timestamps']).reset_index(drop=True)
-    
-    # Convert to error (1=wrong, 0=correct)
+    """One row per student: mean focus span vs chance, error rate, matches."""
+    # the file has one row per (question, concept); the engine sees one
+    # answer per question
+    df = (df.drop_duplicates(['uid', 'questions', 'timestamps'])
+            .sort_values(['uid', 'timestamps'], kind='stable')
+            .reset_index(drop=True))
     df['error'] = 1 - df['responses']
-    
 
-    df['cum_error'] = df.groupby('uid')['error'].transform(
-        lambda x: x.expanding().mean()
-    )
-    
-
-    df['error_increased'] = df.groupby('uid')['cum_error'].transform(
-        lambda x: x > x.shift()
-    )
-
-    
-    df['window_id'] = df.groupby('uid')['error_increased'].transform(
-        lambda x: x.cumsum()
-    )
-    
-    # Count questions per window per student
-    window_counts = df.groupby(['uid', 'window_id']).size().reset_index(name='window_length')
-    
-    # Get the longest window for each student
-    longest_window = window_counts.groupby('uid')['window_length'].max().reset_index()
-    longest_window.columns = ['uid', 'longest_window_before_increase']
-    
-
-    
-    avg_window = window_counts.groupby('uid')['window_length'].mean().reset_index()
-    avg_window.columns = ['uid', 'avg_window_before_increase']
-
-    attention_breaks = df.groupby('uid')['error_increased'].sum().reset_index()
-    attention_breaks.columns = ['uid', 'attention_breaks']
-
-    final_error = df.groupby('uid')['cum_error'].last().reset_index()
-    final_error.columns = ['uid', 'final_cum_error']
-    
-    # Merge everything
-    sustained_attention = final_error.merge(longest_window, on='uid', how='outer')
-    sustained_attention = sustained_attention.merge(avg_window, on='uid', how='outer')
-    sustained_attention = sustained_attention.merge(attention_breaks, on='uid', how='outer')
-    
-    # Fill NaN values
-    sustained_attention['longest_window_before_increase'] = sustained_attention['longest_window_before_increase'].fillna(0)
-    sustained_attention['avg_window_before_increase'] = sustained_attention['avg_window_before_increase'].fillna(0)
-    sustained_attention['attention_breaks'] = sustained_attention['attention_breaks'].fillna(0)
-
-    total_questions = df.groupby('uid').size().reset_index(name='total_questions')
-    sustained_attention = sustained_attention.merge(total_questions, on='uid', how='left')
-    
-    sustained_attention['pct_in_longest_window'] = (
-        sustained_attention['longest_window_before_increase'] / 
-        sustained_attention['total_questions']
-    )
-    
-    return sustained_attention, df
-
-# Run the function
-sustained_attention, df_with_cummulative = calculate_sustained_attention(responses)
+    rows = []
+    for uid, g in df.groupby('uid', sort=False):
+        errors = g['error'].astype(int).tolist()
+        blocks = [errors[i:i + MATCH_LENGTH]
+                  for i in range(0, len(errors) - MATCH_LENGTH + 1, MATCH_LENGTH)]
+        if not blocks:
+            continue
+        error_rate = float(np.mean([e for b in blocks for e in b]))
+        spans = match_focus_spans(blocks, error_rate)
+        rows.append({'uid': uid, 'focus_span_vs_chance': float(np.mean(spans)),
+                     'error_rate': error_rate, 'matches': len(blocks)})
+    return pd.DataFrame(rows)
 
 
-print("\n=== Summary Statistics ===")
-print(sustained_attention['attention_breaks'].describe())
-print(sustained_attention['longest_window_before_increase'].describe())
-print(sustained_attention['avg_window_before_increase'].describe())
-print(sustained_attention['final_cum_error'].describe())
-print(sustained_attention['pct_in_longest_window'].describe())
-
-# ============================================================
-# Visualize sustained attention
-# ============================================================
+def lowest_quartile_statistics(sustained_attention):
+    col = sustained_attention['focus_span_vs_chance']
+    quartile = pd.qcut(col.rank(method='first'), q=4, labels=['Q1', 'Q2', 'Q3', 'Q4'])
+    worst = col[quartile == 'Q1']
+    return {'mean': worst.mean(), 'std': worst.std(),
+            'median': worst.median(), 'count': len(worst)}
 
 
-fig, axes = plt.subplots(2, 2, figsize=(14, 10))
+def plot(sustained_attention, path):
+    import matplotlib.pyplot as plt
+    import seaborn as sns
+    fig, axes = plt.subplots(1, 2, figsize=(14, 5))
+    sns.histplot(sustained_attention['focus_span_vs_chance'], bins=40, kde=True,
+                 ax=axes[0], color='steelblue')
+    axes[0].set_xlabel('Focus span vs chance (questions)')
+    axes[0].set_ylabel('Number of students')
+    axes[0].set_title('Sustained attention per student')
+    axes[1].scatter(sustained_attention['error_rate'],
+                    sustained_attention['focus_span_vs_chance'], alpha=0.3, s=8, color='purple')
+    axes[1].set_xlabel('Error rate')
+    axes[1].set_ylabel('Focus span vs chance')
+    axes[1].set_title('Attention is measured independently of accuracy')
+    for ax in axes:
+        ax.grid(True, alpha=0.3)
+    plt.tight_layout()
+    plt.savefig(path, dpi=300, bbox_inches='tight')
 
-# Plot 1: Distribution of longest window
-ax1 = axes[0, 0]
-sns.histplot(sustained_attention['avg_window_before_increase'], bins=30, kde=True, ax=ax1, color='steelblue')
-ax1.set_xlabel('Avg Window Before Error Increase', fontsize=12)
-ax1.set_ylabel('Number of Students', fontsize=12)
-ax1.set_title('Distribution of Sustained Attention (Average Window)', fontsize=14)
-ax1.grid(True, alpha=0.3)
 
-# Plot 2: Longest window vs final error rate
-ax2 = axes[0, 1]
-ax2.scatter(sustained_attention['final_cum_error'], 
-            sustained_attention['longest_window_before_increase'],
-            alpha=0.3, s=10, color='green')
-ax2.set_xlabel('Final Cumulative Error Rate', fontsize=12)
-ax2.set_ylabel('Longest Window Before Error Increase', fontsize=12)
-ax2.set_title('Longest Window vs Final Error Rate', fontsize=14)
-ax2.grid(True, alpha=0.3)
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument('--training-set', default=os.getenv('TRAINING_SET'))
+    parser.add_argument('--out-dir', default=os.getenv('EXPERIMENT_OUTPUTS'))
+    parser.add_argument('--no-plot', action='store_true')
+    args = parser.parse_args(argv)
+    if not args.training_set:
+        parser.error('no training set: pass --training-set or set TRAINING_SET')
 
-# Plot 3: Distribution of attention breaks
-ax3 = axes[1, 0]
-sns.histplot(sustained_attention['attention_breaks'], bins=30, kde=True, ax=ax3, color='orange')
-ax3.set_xlabel('Number of Attention Breaks (Error Increases)', fontsize=12)
-ax3.set_ylabel('Number of Students', fontsize=12)
-ax3.set_title('Distribution of Attention Breaks', fontsize=14)
-ax3.grid(True, alpha=0.3)
+    responses = pd.read_csv(args.training_set)
+    sustained_attention = calculate_sustained_attention(responses)
 
-# Plot 4: Average window length vs final error rate
-ax4 = axes[1, 1]
-ax4.scatter(sustained_attention['final_cum_error'], 
-            sustained_attention['avg_window_before_increase'],
-            alpha=0.3, s=10, color='purple')
-ax4.set_xlabel('Final Cumulative Error Rate', fontsize=12)
-ax4.set_ylabel('Average Window Length', fontsize=12)
-ax4.set_title('Average Window Length vs Final Error Rate', fontsize=14)
-ax4.grid(True, alpha=0.3)
+    print('\n=== Summary Statistics ===')
+    print(sustained_attention[['focus_span_vs_chance', 'error_rate', 'matches']].describe())
+    print('correlation with error rate:',
+          round(sustained_attention['focus_span_vs_chance'].corr(sustained_attention['error_rate']), 3))
 
-plt.tight_layout()
-fig_path=os.path.join(results_path,'sustained_attention_metrics.png')
-plt.savefig(fig_path, dpi=300, bbox_inches='tight')
-plt.show()
+    statistics = lowest_quartile_statistics(sustained_attention)
+    print('\nlowest quartile:', statistics)
 
-# ============================================================
-# Quartiles for avg_window
-# ============================================================
+    if args.out_dir:
+        os.makedirs(args.out_dir, exist_ok=True)
+        pd.DataFrame([statistics]).to_csv(
+            os.path.join(args.out_dir, 'sustained_attention_statistics.csv'), index=False)
+        if not args.no_plot:
+            plot(sustained_attention, os.path.join(args.out_dir, 'sustained_attention_metrics.png'))
+    return statistics
 
-sustained_attention['a_quartile'] = pd.qcut(
-    sustained_attention['avg_window_before_increase'],
-    q=4,
-    labels=['Q1', 'Q2', 'Q3', 'Q4']
-)
 
-#calculate mean and std then save to csv
-worst_pen=sustained_attention[sustained_attention['a_quartile']=='Q1']
-mean=worst_pen['avg_window_before_increase'].mean()
-std=worst_pen['avg_window_before_increase'].std()
-median=worst_pen['avg_window_before_increase'].median()
-count=len(worst_pen)
-
-statistics={
-    "mean": mean,
-    "std": std,
-    "median": median,
-    "count":count
-}
-
-stats_path = os.path.join(results_path,'sustained_attention_statistics.csv')
-pd.DataFrame([statistics]).to_csv(stats_path, index=False)
+if __name__ == '__main__':
+    main()

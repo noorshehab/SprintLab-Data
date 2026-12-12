@@ -50,7 +50,7 @@
   "language": 0.0,
   "processing_speed": 0.0,
   "flexibility": 0.0,
-  "attention_span": 4.0,
+  "attention_span": 0.0,
   "stress": 1.0,
   "impulsiveness": 0.1
  },
@@ -88,7 +88,7 @@
   "engine_also_flags": {
    "language": "the language_challenging questions in this set are also among the heavy, high-Bloom ones this profile misses (fires in 100% of calibration runs)",
    "processing_speed": "time-pressure overlaps the questions this profile misses (fires in 75% of calibration runs)",
-   "attention_span": "attention_span tracks overall accuracy (mean run between errors); this profile's extra errors put it past the population mean (fires in 100% of calibration runs)"
+   "attention_span": "single-run noise: with 200 answers on 27 questions this metric's spread between runs is wider than the gap between this student and the cutoff (the cutoff is the impaired population's mean, so a student well clear of it on average still crosses it in some runs) (fires in 25% of calibration runs)"
   },
   "xfail": {},
   "calibration": {
@@ -96,7 +96,7 @@
    "matches": 20,
    "error_rate": 0.675,
    "fired": {
-    "attention_span": 1.0,
+    "attention_span": 0.25,
     "flexibility": 0.125,
     "frustration": 0.125,
     "language": 1.0,
@@ -109,7 +109,7 @@
     "working_memory": -0.338,
     "processing_speed": -0.201,
     "flexibility": 0.059,
-    "attention": 1.534,
+    "attention": 0.037,
     "reasoning": -0.643,
     "frustration": -0.229,
     "stress_ratio": 0.997,

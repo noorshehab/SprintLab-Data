@@ -93,6 +93,7 @@ class LearningAnalytics:
 
     #--- student responses ---------------------------------------------
     def add_student_response(self, student_id: str, responses: list[tuple]) -> str:
+        priors_before = dict(self.data_service.get_priors(student_id))
         new_responses = self.process_responses(student_id, responses)
 
         n_responses = self.data_service.count_responses(student_id)
@@ -115,13 +116,11 @@ class LearningAnalytics:
                 datetime.now().isoformat(),
                 self.data_service.get_priors(student_id),
             )
+            self._reward_bandit(student_id, q_ids, priors_before)
 
         bd_result = self.bd_engine.diagnose_student(student_id)
         if bd_result is not None:
             self._refresh_treatment_plan(student_id, had_diagnoses)
-            if had_diagnoses:
-                self.match_service.update(
-                    'priors_updated', {'student_id': student_id, 'questions': q_ids})
 
         return f"Added {len(new_responses)} responses to {student_id}"
 
@@ -194,6 +193,9 @@ class LearningAnalytics:
             [0 if r[4] else 1 for r in processed],
         )
         self.kt_engine.update_content_gaps(student_id)
+        # the bandit learns from every completed match: reward = change in
+        # mastery on each question's skills, before vs after this match
+        self._reward_bandit(student_id, [r[2] for r in processed], priors_before)
 
         # BKT (above) runs after every match; the behavioral diagnosis waits
         # for 100 answers and then re-runs every 10 (should_diagnose)
@@ -228,6 +230,17 @@ class LearningAnalytics:
             'behavioralScores': behavioral_scores,
             'updatedTreatmentPlan': constraints,
         }
+
+    def _reward_bandit(self, student_id: str, q_ids: list,
+                       priors_before: dict) -> dict:
+        try:
+            return self.match_service.reward_match(
+                student_id, q_ids, priors_before,
+                dict(self.data_service.get_priors(student_id)))
+        except Exception:
+            # selection learning must never fail a match completion
+            log.exception("bandit update failed | student_id=%s", student_id)
+            return {}
 
     def _aggregate_completion(self, results: dict[str, dict[str, Any]]) -> dict[str, Any]:
         if not results:

@@ -352,6 +352,17 @@ def run_fixture_profiles(api: Api, profiles: list, tags: dict, matches: int,
     return runs
 
 
+def question_bank_problem(api, minimum: int = 10) -> str | None:
+    """Why the server's question bank can't support a run-through, or None."""
+    questions = api.get('/questions', body={'allQs': 'True'}).get('Questions') or []
+    playable = [q for q in questions if len(q.get('options') or []) >= 2
+                and any(o.get('is_correct') for o in q['options'])]
+    if len(playable) >= minimum:
+        return None
+    return (f'{len(questions)} questions, {len(playable)} with answer options and a '
+            f'correct one (need {minimum}); load a real question set first')
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--base-url', default='http://localhost:8000')
@@ -402,6 +413,14 @@ def main(argv=None) -> int:
         tags = qset.get('sim_tags') or {}
         print(f'loaded {seed_question_set(_ApiClient(api), qset)} questions from '
               f'{args.question_set}')
+
+    problem = question_bank_problem(api)
+    if problem:
+        # without options the server can't tell right from wrong: every answer
+        # counts as correct, nothing is ever diagnosed, and the run would only
+        # add useless rt- students
+        print(f'FAIL  question bank: {problem}')
+        return 1
 
     available_hints: dict[str, list[str]] = {}
     hint_errors = []

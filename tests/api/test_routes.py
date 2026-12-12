@@ -78,6 +78,18 @@ def test_student_state_routes(client):
     assert profile['studentId'] == 'S-STATE' and profile['responsesCount'] == 8
 
 
+def test_diagnoses_history_with_uncomputable_metrics(client, ds):
+    """Staging returned 500 here: a run whose metrics are NaN (a student with
+    no errors yet) stores null deltas, which the response model rejected."""
+    client.post('/students', json={'studentId': 'S-NAN'})
+    ds.add_diagnosis('S-NAN', [], deltas={'stress_ratio': float('nan'), 'attention': None,
+                                          'language': -0.1}, timestamp='t1')
+    response = client.get('/students/S-NAN/diagnoses/history')
+    assert response.status_code == 200
+    assert response.json()['history'] == [{'timestamp': 't1', 'diagnoses': [], 'deltas': {
+        'stress_ratio': None, 'attention': None, 'language': -0.1}}]
+
+
 def test_unknown_student_is_404(client):
     assert client.get('/students/NOPE').status_code == 404
     assert client.post('/diagnostics/run', json={'studentId': 'NOPE', 'Answers': []}).status_code == 404

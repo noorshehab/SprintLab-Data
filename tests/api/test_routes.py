@@ -209,8 +209,7 @@ def test_group_match_completion_reports_each_player(client):
 
     result = client.post(f'/matches/{match_id}/complete').json()
 
-    assert {s['studentId'] for s in result['behavioralScores']} == {'S-GA', 'S-GB'}
-    assert result['updatedPriors']
+    # each player is completed separately; neither has 100 answers yet, so no\n    # behavioral diagnosis runs (BKT still updates both)\n    assert result['behavioralScores'] == []\n    assert result['updatedPriors']
     for player in ('S-GA', 'S-GB'):
         count = client.get(f'/students/{player}/responses/count').json()['count']
         assert count == len(group['questions'])

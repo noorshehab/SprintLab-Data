@@ -1,0 +1,485 @@
+{
+ "base_average": {
+  "seeds": 16,
+  "matches": 20,
+  "error_rate": 0.326,
+  "fired": {
+   "attention_span": 0.25,
+   "flexibility": 0.1875,
+   "language": 0.0625,
+   "processing_speed": 0.125,
+   "reasoning": 0.1875,
+   "working_memory": 0.3125
+  },
+  "metrics": {
+   "language": -0.003,
+   "working_memory": -0.164,
+   "processing_speed": -0.015,
+   "flexibility": 0.039,
+   "attention": 3.006,
+   "reasoning": -0.142,
+   "frustration": -0.102,
+   "stress_ratio": 0.908,
+   "impulse_error_rate": 0.118
+  },
+  "bkt_mae": 0.332
+ },
+ "base_excellent": {
+  "seeds": 16,
+  "matches": 20,
+  "error_rate": 0.108,
+  "fired": {
+   "flexibility": 0.25,
+   "processing_speed": 0.0625,
+   "reasoning": 0.0625
+  },
+  "metrics": {
+   "language": 0.001,
+   "working_memory": 0.035,
+   "processing_speed": 0.016,
+   "flexibility": -0.005,
+   "attention": 8.602,
+   "reasoning": 0.005,
+   "frustration": -0.012,
+   "stress_ratio": 0.402,
+   "impulse_error_rate": 0.087
+  },
+  "bkt_mae": 0.142
+ },
+ "base_weak": {
+  "seeds": 16,
+  "matches": 20,
+  "error_rate": 0.526,
+  "fired": {
+   "attention_span": 1.0,
+   "flexibility": 0.125,
+   "language": 0.0625,
+   "processing_speed": 0.4375,
+   "reasoning": 0.125,
+   "working_memory": 0.125
+  },
+  "metrics": {
+   "language": -0.036,
+   "working_memory": 0.051,
+   "processing_speed": -0.095,
+   "flexibility": 0.047,
+   "attention": 1.911,
+   "reasoning": -0.048,
+   "frustration": -0.187,
+   "stress_ratio": 1.074,
+   "impulse_error_rate": 0.096
+  },
+  "bkt_mae": 0.332
+ },
+ "combo_a_wm_ps": {
+  "seeds": 16,
+  "matches": 20,
+  "error_rate": 0.452,
+  "fired": {
+   "attention_span": 1.0,
+   "flexibility": 0.1875,
+   "frustration": 0.0625,
+   "language": 0.5625,
+   "processing_speed": 0.9375,
+   "reasoning": 1.0,
+   "working_memory": 0.4375
+  },
+  "metrics": {
+   "language": -0.181,
+   "working_memory": -0.21,
+   "processing_speed": -0.313,
+   "flexibility": 0.039,
+   "attention": 2.263,
+   "reasoning": -0.516,
+   "frustration": -0.153,
+   "stress_ratio": 0.942,
+   "impulse_error_rate": 0.122
+  },
+  "bkt_mae": 0.411
+ },
+ "combo_b_language_impulse": {
+  "seeds": 16,
+  "matches": 20,
+  "error_rate": 0.449,
+  "fired": {
+   "attention_span": 1.0,
+   "flexibility": 0.1875,
+   "impulsiveness": 1.0,
+   "language": 0.875,
+   "processing_speed": 0.5625,
+   "reasoning": 0.875,
+   "working_memory": 0.1875
+  },
+  "metrics": {
+   "language": -0.294,
+   "working_memory": -0.11,
+   "processing_speed": -0.121,
+   "flexibility": 0.023,
+   "attention": 2.155,
+   "reasoning": -0.362,
+   "frustration": -0.134,
+   "stress_ratio": 0.968,
+   "impulse_error_rate": 0.57
+  },
+  "bkt_mae": 0.44
+ },
+ "combo_c_attention_stress": {
+  "seeds": 16,
+  "matches": 20,
+  "error_rate": 0.598,
+  "fired": {
+   "attention_span": 1.0,
+   "flexibility": 0.3125,
+   "frustration": 1.0,
+   "language": 0.125,
+   "processing_speed": 0.0625,
+   "reasoning": 0.1875,
+   "stress": 0.75
+  },
+  "metrics": {
+   "language": -0.012,
+   "working_memory": -0.045,
+   "processing_speed": 0.011,
+   "flexibility": -0.035,
+   "attention": 1.635,
+   "reasoning": -0.037,
+   "frustration": -0.463,
+   "stress_ratio": 2.185,
+   "impulse_error_rate": 0.127
+  },
+  "bkt_mae": 0.59
+ },
+ "combo_d_flexibility_stress": {
+  "seeds": 16,
+  "matches": 20,
+  "error_rate": 0.572,
+  "fired": {
+   "attention_span": 1.0,
+   "flexibility": 0.8125,
+   "frustration": 0.8125,
+   "processing_speed": 0.0625,
+   "stress": 0.5625,
+   "working_memory": 0.0625
+  },
+  "metrics": {
+   "language": 0.034,
+   "working_memory": -0.002,
+   "processing_speed": 0.029,
+   "flexibility": -0.173,
+   "attention": 1.772,
+   "reasoning": 0.05,
+   "frustration": -0.395,
+   "stress_ratio": 2.045,
+   "impulse_error_rate": 0.118
+  },
+  "bkt_mae": 0.591
+ },
+ "combo_e_gap_concept_wm": {
+  "seeds": 16,
+  "matches": 20,
+  "error_rate": 0.434,
+  "fired": {
+   "attention_span": 0.8125,
+   "flexibility": 0.125,
+   "frustration": 0.0625,
+   "language": 0.5,
+   "processing_speed": 0.5625,
+   "reasoning": 1.0,
+   "working_memory": 0.8125
+  },
+  "metrics": {
+   "language": -0.176,
+   "working_memory": -0.332,
+   "processing_speed": -0.141,
+   "flexibility": 0.052,
+   "attention": 2.374,
+   "reasoning": -0.517,
+   "frustration": -0.145,
+   "stress_ratio": 1.041,
+   "impulse_error_rate": 0.11
+  },
+  "bkt_mae": 0.399
+ },
+ "combo_f_flexibility_impulse": {
+  "seeds": 16,
+  "matches": 20,
+  "error_rate": 0.696,
+  "fired": {
+   "attention_span": 1.0,
+   "flexibility": 0.8125,
+   "frustration": 0.25,
+   "impulsiveness": 1.0,
+   "language": 0.5625,
+   "processing_speed": 0.5625,
+   "reasoning": 0.75,
+   "working_memory": 0.125
+  },
+  "metrics": {
+   "language": -0.154,
+   "working_memory": -0.113,
+   "processing_speed": -0.133,
+   "flexibility": -0.238,
+   "attention": 1.469,
+   "reasoning": -0.252,
+   "frustration": -0.25,
+   "stress_ratio": 0.98,
+   "impulse_error_rate": 0.747
+  },
+  "bkt_mae": 0.701
+ },
+ "eg_sci7_flex_stress_prior_02": {
+  "seeds": 16,
+  "matches": 20,
+  "error_rate": 0.706,
+  "fired": {
+   "attention_span": 1.0,
+   "flexibility": 0.625,
+   "frustration": 0.9375,
+   "processing_speed": 0.0625,
+   "reasoning": 0.0625,
+   "stress": 0.125,
+   "working_memory": 0.1875
+  },
+  "metrics": {
+   "language": -0.019,
+   "working_memory": -0.062,
+   "processing_speed": -0.002,
+   "flexibility": -0.143,
+   "attention": 1.438,
+   "reasoning": -0.066,
+   "frustration": -0.448,
+   "stress_ratio": 1.662,
+   "impulse_error_rate": 0.118
+  },
+  "bkt_mae": 0.571
+ },
+ "eg_sci7_lang_impulse_01": {
+  "seeds": 16,
+  "matches": 20,
+  "error_rate": 0.51,
+  "fired": {
+   "attention_span": 1.0,
+   "flexibility": 0.4375,
+   "frustration": 0.0625,
+   "impulsiveness": 1.0,
+   "language": 0.9375,
+   "processing_speed": 0.25,
+   "reasoning": 0.875,
+   "working_memory": 0.3125
+  },
+  "metrics": {
+   "language": -0.349,
+   "working_memory": -0.16,
+   "processing_speed": -0.091,
+   "flexibility": -0.009,
+   "attention": 1.926,
+   "reasoning": -0.392,
+   "frustration": -0.18,
+   "stress_ratio": 0.983,
+   "impulse_error_rate": 0.51
+  },
+  "bkt_mae": 0.463
+ },
+ "eg_sci7_wm_reasoning_03": {
+  "seeds": 16,
+  "matches": 20,
+  "error_rate": 0.675,
+  "fired": {
+   "attention_span": 1.0,
+   "flexibility": 0.125,
+   "frustration": 0.125,
+   "language": 1.0,
+   "processing_speed": 0.75,
+   "reasoning": 1.0,
+   "working_memory": 1.0
+  },
+  "metrics": {
+   "language": -0.29,
+   "working_memory": -0.338,
+   "processing_speed": -0.201,
+   "flexibility": 0.059,
+   "attention": 1.534,
+   "reasoning": -0.643,
+   "frustration": -0.229,
+   "stress_ratio": 0.997,
+   "impulse_error_rate": 0.124
+  },
+  "bkt_mae": 0.538
+ },
+ "single_attention_span": {
+  "seeds": 16,
+  "matches": 20,
+  "error_rate": 0.396,
+  "fired": {
+   "attention_span": 0.75,
+   "flexibility": 0.25,
+   "frustration": 0.0625,
+   "processing_speed": 0.0625,
+   "reasoning": 0.125,
+   "working_memory": 0.0625
+  },
+  "metrics": {
+   "language": -0.004,
+   "working_memory": 0.009,
+   "processing_speed": 0.019,
+   "flexibility": 0.038,
+   "attention": 2.468,
+   "reasoning": -0.035,
+   "frustration": -0.173,
+   "stress_ratio": 1.256,
+   "impulse_error_rate": 0.109
+  },
+  "bkt_mae": 0.376
+ },
+ "single_flexibility": {
+  "seeds": 16,
+  "matches": 20,
+  "error_rate": 0.404,
+  "fired": {
+   "attention_span": 0.9375,
+   "flexibility": 0.9375,
+   "language": 0.125,
+   "processing_speed": 0.125,
+   "reasoning": 0.0625,
+   "working_memory": 0.0625
+  },
+  "metrics": {
+   "language": -0.027,
+   "working_memory": -0.011,
+   "processing_speed": -0.024,
+   "flexibility": -0.209,
+   "attention": 2.368,
+   "reasoning": 0.014,
+   "frustration": -0.162,
+   "stress_ratio": 1.087,
+   "impulse_error_rate": 0.119
+  },
+  "bkt_mae": 0.387
+ },
+ "single_impulsiveness": {
+  "seeds": 16,
+  "matches": 20,
+  "error_rate": 0.361,
+  "fired": {
+   "attention_span": 0.4375,
+   "flexibility": 0.3125,
+   "impulsiveness": 1.0,
+   "language": 0.3125,
+   "processing_speed": 0.3125,
+   "reasoning": 0.5,
+   "working_memory": 0.1875
+  },
+  "metrics": {
+   "language": -0.084,
+   "working_memory": -0.087,
+   "processing_speed": -0.075,
+   "flexibility": 0.005,
+   "attention": 2.789,
+   "reasoning": -0.181,
+   "frustration": -0.121,
+   "stress_ratio": 1.083,
+   "impulse_error_rate": 0.655
+  },
+  "bkt_mae": 0.354
+ },
+ "single_language": {
+  "seeds": 16,
+  "matches": 20,
+  "error_rate": 0.302,
+  "fired": {
+   "attention_span": 0.0625,
+   "flexibility": 0.125,
+   "language": 0.9375,
+   "processing_speed": 0.3125,
+   "reasoning": 0.75,
+   "working_memory": 0.125
+  },
+  "metrics": {
+   "language": -0.347,
+   "working_memory": -0.075,
+   "processing_speed": -0.072,
+   "flexibility": 0.07,
+   "attention": 3.275,
+   "reasoning": -0.289,
+   "frustration": -0.086,
+   "stress_ratio": 1.074,
+   "impulse_error_rate": 0.131
+  },
+  "bkt_mae": 0.278
+ },
+ "single_processing_speed": {
+  "seeds": 16,
+  "matches": 20,
+  "error_rate": 0.29,
+  "fired": {
+   "attention_span": 0.0625,
+   "flexibility": 0.125,
+   "processing_speed": 1.0,
+   "reasoning": 0.625,
+   "working_memory": 0.1875
+  },
+  "metrics": {
+   "language": -0.034,
+   "working_memory": -0.011,
+   "processing_speed": -0.275,
+   "flexibility": 0.043,
+   "attention": 3.413,
+   "reasoning": -0.235,
+   "frustration": -0.102,
+   "stress_ratio": 1.024,
+   "impulse_error_rate": 0.146
+  },
+  "bkt_mae": 0.277
+ },
+ "single_stress": {
+  "seeds": 16,
+  "matches": 20,
+  "error_rate": 0.327,
+  "fired": {
+   "attention_span": 0.1875,
+   "flexibility": 0.25,
+   "frustration": 0.5,
+   "processing_speed": 0.0625,
+   "reasoning": 0.125,
+   "stress": 0.875,
+   "working_memory": 0.0625
+  },
+  "metrics": {
+   "language": 0.034,
+   "working_memory": -0.051,
+   "processing_speed": 0.037,
+   "flexibility": 0.017,
+   "attention": 3.035,
+   "reasoning": -0.043,
+   "frustration": -0.322,
+   "stress_ratio": 3.074,
+   "impulse_error_rate": 0.114
+  },
+  "bkt_mae": 0.343
+ },
+ "single_working_memory": {
+  "seeds": 16,
+  "matches": 20,
+  "error_rate": 0.365,
+  "fired": {
+   "attention_span": 0.3125,
+   "flexibility": 0.375,
+   "language": 0.5625,
+   "processing_speed": 0.4375,
+   "reasoning": 1.0,
+   "working_memory": 0.6875
+  },
+  "metrics": {
+   "language": -0.176,
+   "working_memory": -0.298,
+   "processing_speed": -0.094,
+   "flexibility": 0.014,
+   "attention": 2.726,
+   "reasoning": -0.396,
+   "frustration": -0.129,
+   "stress_ratio": 1.058,
+   "impulse_error_rate": 0.101
+  },
+  "bkt_mae": 0.342
+ }
+}

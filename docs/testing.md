@@ -1,11 +1,12 @@
 # Testing
 
-241 tests across 25 files: 235 run everywhere, 6 need a disposable MySQL
-server. There are also 3 strict `xfail`s that record known bugs (see below).
-Run from the repo root:
+325 tests across 29 files: 318 run everywhere, 7 need a disposable MySQL
+server. Strict `xfail`s record known bugs and known engine gaps (see below
+and docs/test_profiles.md). Run from the repo root:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest tests/ -q        # full suite, ~40s; MySQL tests skip
+.\.venv\Scripts\python.exe -m pytest tests/ -q        # full suite, ~30s; MySQL tests skip
+.\.venv\Scripts\python.exe -m pytest tests/ -q --ignore=tests/sim   # without the simulations, ~40s
 ```
 
 > The `.venv` is Windows-layout (`Scripts/`, not `bin/`). From WSL always
@@ -67,7 +68,7 @@ students.
 |---|---|---|
 | `tests/unit/test_bkt_logic.py` | 24 | **The learning math contract**: correct raises priors, wrong lowers them, correct ≥ wrong, monotonic in prior, degenerate inputs finite, engine clamps to [0.01, 0.99] under 200-right/400-wrong hammering, alternating answers track direction step by step. *Caught: the original update formula raised low priors on wrong answers.* |
 | `tests/unit/test_kt_calibration.py` | 6 | `calibrate_priors`: ±10% per answer on the direct skill, clamping, first window only, similar skills move the same way. The xfail records that similar skills are scaled from the direct skill's prior, not their own. |
-| `tests/unit/test_diagnosis_rules.py` | 17 | One test per behavioral diagnosis (all 9) with a small response frame that triggers it. Default thresholds are locked (7 CI rows, stress 2.0, impulsiveness 0.33). Also covers CI and threshold boundaries, NaN → no diagnosis, and DB thresholds overriding defaults. |
+| `tests/unit/test_diagnosis_rules.py` | 19 | One test per behavioral diagnosis (all 9) with a small response frame that triggers it. Default thresholds are locked (7 CI rows, stress 2.0, impulsiveness 0.33). Also covers CI and threshold boundaries, NaN → no diagnosis, and DB thresholds overriding defaults. |
 | `tests/unit/test_diagnosis_to_treatment.py` | 6 | Responses → real engine → Treatment_Service. A short attention span gets a stronger-than-mild treatment, working memory is diagnosed from stored cognitive load, and every banded diagnosis scores severity on its diagnosed side. *Caught: attention bands ran the wrong way, and working memory never fired.* |
 | `tests/unit/test_diagnosis_gating.py` | 4 | First diagnosis at 100 responses, re-diagnosis only after 10 since the last diagnosis, forced runs bypass both gates. |
 | `tests/unit/test_treatment_bands.py` | 18 | Severity-band resolver: CI cutoff, lower-is-worse direction for all four banded diagnoses, 1σ/2σ boundaries, missing thresholds, treatment values per band. |
@@ -89,7 +90,11 @@ students.
 | `tests/test_integration_pipeline.py` | 4 | Real services together: treatment + match for a student (questions served, working-memory cap and Gap_Absence bloom limit applied), bandit update, response loop, grouped profile match. |
 | `tests/api/test_endpoints.py` | 8 | HTTP lifecycle: batch insert + reprocessing, mandatory explanation, misconception tags, ATags, diagnostics job, single and grouped matches, answers → complete. |
 | `tests/api/test_routes.py` | 10 | Routes the lifecycle doesn't reach: student state, treatments GET/POST/PUT, pre/post hints, curriculum and skills, `/questions/query`, 404/400 paths, `preHintIds` + stress post-hint in match creation, grouped match completion. |
-| `tests/db/test_mysql_pipeline.py` | 6 | Real MySQL: migration → indexes → procedures → both seeds on an empty database, idempotent re-run, upgrade of the original thresholds layout, SqlAlchemyRepository round trip. Two xfails (below). |
+| `tests/db/test_mysql_pipeline.py` | 7 | Real MySQL: migration → indexes → procedures → both seeds on an empty database, idempotent re-run, upgrade of the original thresholds layout, SqlAlchemyRepository round trip (diagnosis runs, hint text), content gaps clearing and gap Topic per skill. One xfail (below). |
+| `tests/unit/test_pipeline_wiring.py` | 5 | Hints loaded from a database keep their text; the pipeline's language tags (supplied tags win) and time pressure are stored; the MySQL query honours a gap's skill. |
+| `tests/sim/test_simulated_profiles.py` | 63 | Every Treatments Layout profile (19) simulated 5 × 200 answers on the 27-question test set through the real services: true positives, true negatives, treatment bands, BKT tolerance. Known engine gaps are strict xfails with the reason. See docs/test_profiles.md. |
+| `tests/sim/test_api_simulation.py` | 3 | The question set loads through the curriculum + batch routes; two profiles play real matches over the API (selection included) and get their diagnosis. |
+| `tests/sim/test_system_findings.py` | 11 | What the simulations surfaced, now fixed: the `theoretical_time` insert crash, diagnoses replaced per run (history kept), no behavioral diagnosis before 100 answers (BKT every match), content gaps limited to their skill and never an empty match, the run-through base URL from CI. |
 
 ## Known bugs recorded as strict xfails
 
@@ -103,11 +108,11 @@ it has to flip the test.
    only): mastery versions are keyed by a seconds-precision timestamp, so a
    second update within the same second overwrites the expired version and
    priors history loses it.
-3. `tests/db::test_latest_diagnosis_deltas_reach_treatment_bands` (MySQL
-   only): diagnosis history returns only expired versions, and deltas are
-   stored under the diagnosis id while the engine names them `attention`,
-   `stress_ratio`, `impulse_error_rate`. The treatment bands never see the
-   latest delta, so they fall back to the severe level.
+3. `tests/sim/test_simulated_profiles.py`: profile checks the engine cannot
+   pass on this question set (attention span is 1 / error rate, so it fires on
+   low accuracy; overlapping derived features; BKT per-skill whipsaw). Strict
+   when the calibration shows the check failing, non-strict when marginal.
+   Details per profile in docs/test_profiles.md.
 
 ## conftest.py behaviors (apply to every test)
 

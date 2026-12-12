@@ -44,6 +44,11 @@ class QuestionAttributesIn(BaseModel):
     real_world_context: bool = False
     multi_concept_flag: bool = False
     prerequisite_concept_ids: list[str] = Field(default_factory=list)
+    time_allowed: Optional[float] = None
+    # supplied language tags are kept; untagged questions get the pipeline's
+    # detection (server/reprocessing.py)
+    language_challenging: bool = False
+    language_challenge_type: Optional[str] = None
 
 
 class QuestionIn(BaseModel):

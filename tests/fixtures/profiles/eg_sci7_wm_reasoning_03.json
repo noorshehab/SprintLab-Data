@@ -1,0 +1,121 @@
+{
+ "profile_id": "eg_sci7_wm_reasoning_03",
+ "archetype": "Cognitive Load + Conceptual Gap",
+ "description": "G7: memorises definitions (Remember passes) but fails heavy (CLI >= 3) and higher-order (Apply/Analyze/Evaluate) items; concept gaps on three clusters.",
+ "source": "egypt_g7_pack",
+ "base": "average",
+ "latent_masteries": {
+  "SKILL_ACIDS_ALKALIS_NEUTRALISATION": 0.9,
+  "SKILL_AEROBIC_VS_ANAEROBIC_WORD_EQUATIONS": 0.85,
+  "SKILL_BACTERIAL_ANAEROBIC_RESPIRATION": 0.75,
+  "SKILL_BILE_AND_PH_NEUTRALISATION": 0.8,
+  "SKILL_BOILING_POINT_INTERMOLECULAR_FORCES": 0.8,
+  "SKILL_CARBON_DIOXIDE_LIMEWATER_TEST": 0.84,
+  "SKILL_ELECTRODE_REDOX_REACTIONS": 0.61,
+  "SKILL_EXPERIMENTAL_CONTROLS": 0.81,
+  "SKILL_HUMAN_ANAEROBIC_RESPIRATION": 0.8,
+  "SKILL_NUTRITION_ASSIMILATION_DEFINITIONS": 0.79,
+  "SKILL_PETROLEUM_FRACTIONS": 0.82,
+  "SKILL_PHOTOSYNTHESIS_LIMITING_REQUIREMENTS": 0.78,
+  "SKILL_REDOX_ELECTRON_TRANSFER": 0.75,
+  "SKILL_YEAST_FERMENTATION_GAS_TEST": 0.79,
+  "u1.l1.o1.sc_density": 0.65,
+  "u1.l2.o1.sc_atomic_num": 0.68,
+  "u1.l2.o1.sc_config": 0.6,
+  "u2.l1.o1.sc_pe_ke": 0.62,
+  "u2.l2.o1.sc_conservation": 0.6,
+  "u2.l3.o1.sc_heat_transfer": 0.7,
+  "u3.l1.o1.sc_taxonomy": 0.66,
+  "u3.l2.o1.sc_adaptation": 0.64
+ },
+ "diagnoses": [
+  {
+   "type": "working_memory",
+   "severity": "moderate",
+   "target_delta": -0.32,
+   "rule": "ci",
+   "mean": -0.2232,
+   "std": 0.0479
+  },
+  {
+   "type": "reasoning",
+   "severity": "moderate",
+   "target_delta": -0.3,
+   "rule": "ci",
+   "mean": -0.1933,
+   "std": 0.0705
+  }
+ ],
+ "non_diagnosed_targets": {
+  "language": 0.0,
+  "processing_speed": 0.0,
+  "flexibility": 0.0,
+  "attention_span": 4.0,
+  "stress": 1.0,
+  "impulsiveness": 0.1
+ },
+ "behavioral_noise": {
+  "guess": 0.2,
+  "slip": 0.08
+ },
+ "content_gaps": {
+  "knowledge_absence": [],
+  "weak_prior_knowledge": [],
+  "gap_concept": [
+   "u1.l1.o1.sc_density",
+   "u2.l1.o1.sc_pe_ke",
+   "u3.l2.o1.sc_adaptation"
+  ]
+ },
+ "effects": {
+  "gap_concept": {
+   "extra_error": 0.25
+  },
+  "working_memory": {
+   "extra_error_cli3": 0.35,
+   "extra_error_cli4plus": 0.5
+  },
+  "reasoning": {
+   "extra_error": 0.3,
+   "min_bloom": 3
+  }
+ },
+ "expected": {
+  "diagnoses": [
+   "reasoning",
+   "working_memory"
+  ],
+  "engine_also_flags": {
+   "language": "the language_challenging questions in this set are also among the heavy, high-Bloom ones this profile misses (fires in 100% of calibration runs)",
+   "processing_speed": "time-pressure overlaps the questions this profile misses (fires in 75% of calibration runs)",
+   "attention_span": "attention_span tracks overall accuracy (mean run between errors); this profile's extra errors put it past the population mean (fires in 100% of calibration runs)"
+  },
+  "xfail": {},
+  "calibration": {
+   "seeds": 16,
+   "matches": 20,
+   "error_rate": 0.675,
+   "fired": {
+    "attention_span": 1.0,
+    "flexibility": 0.125,
+    "frustration": 0.125,
+    "language": 1.0,
+    "processing_speed": 0.75,
+    "reasoning": 1.0,
+    "working_memory": 1.0
+   },
+   "mean_metrics": {
+    "language": -0.29,
+    "working_memory": -0.338,
+    "processing_speed": -0.201,
+    "flexibility": 0.059,
+    "attention": 1.534,
+    "reasoning": -0.643,
+    "frustration": -0.229,
+    "stress_ratio": 0.997,
+    "impulse_error_rate": 0.124
+   },
+   "bkt_mae": 0.538
+  }
+ }
+}

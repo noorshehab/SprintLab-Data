@@ -123,8 +123,7 @@ class InMemoryRepository(DataRepository):
                       deltas: dict | None = None,
                       timestamp: str | None = None) -> None:
         stu = self.students[student_id]
-        for diagnosis in diagnoses:
-            stu.add_diagnosis(diagnosis)
+        stu.set_diagnoses(diagnoses)
         if deltas is not None and timestamp is not None:
             stu.add_diagnosis_record(timestamp, deltas, diagnoses)
 

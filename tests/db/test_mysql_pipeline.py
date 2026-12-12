@@ -159,9 +159,19 @@ def test_repository_round_trip(test_db):
                        deltas={'stress': 3.0, 'attention': 2.0},
                        timestamp='2026-01-01T00:00:01')
     assert set(repo.get_diagnoses('S1')) == {'stress', 'attention_span'}
-    #like priors, MySQL history only holds expired versions; see the xfail
-    #test_latest_diagnosis_deltas_reach_treatment_bands below
-    assert repo.get_diagnoses_history('S1') == []
+    #history holds every run, the current one included, with engine-named deltas
+    history = repo.get_diagnoses_history('S1')
+    assert [set(h['diagnoses']) for h in history] == [{'stress', 'attention_span'}]
+    assert history[-1]['deltas'] == {'stress': 3.0, 'attention': 2.0}
+    assert repo.get_diagnosis('S1')['attention_span'] == pytest.approx(2.0)
+    #a later run replaces the current set; history keeps both runs
+    repo.add_diagnosis('S1', ['language'], deltas={'language': -0.3, 'attention': float('nan')},
+                       timestamp='2026-01-01T00:00:02')
+    assert repo.get_diagnoses('S1') == ['language']
+    history = repo.get_diagnoses_history('S1')
+    assert [h['diagnoses'] for h in history][-1] == ['language']
+    assert len(history) == 2 and history[-1]['deltas']['attention'] is None
+    assert repo.get_last_diagnosis_timestamp('S1') == history[-1]['timestamp']
 
     thresholds = repo.get_diagnostic_thresholds()
     assert thresholds['stress']['threshold'] == pytest.approx(2.0)
@@ -176,7 +186,10 @@ def test_repository_round_trip(test_db):
                                     'query_operator': '==', 'value': 0}])
     assert [t['diagnosis_id'] for t in repo.get_treatments('S1')] == ['flexibility']
 
-    assert [h.hint_id for h in repo.get_pre_hints_by_diagnosis('language')] == ['pre_language']
+    hints = repo.get_pre_hints_by_diagnosis('language')
+    assert [h.hint_id for h in hints] == ['pre_language']
+    #loaded rows used to lack their text: GET /hints/pre returned 500
+    assert hints[0].get_text() == 'Read the question carefully. Every word matters'
     assert repo.get_pre_hint('post_stress').hint_type == 'post_stress'
 
     repo.add_post_hint(PostHint('ph-1', 'Count carefully', 'q1', 0))
@@ -207,13 +220,10 @@ def test_priors_updates_in_the_same_second_keep_history(test_db):
     history = repo.get_priors_history('S1')
     assert [snapshot['KC-1'] for snapshot in history.values()] == [pytest.approx(0.42)]
 
-@pytest.mark.xfail(strict=True, reason=(
-    'On MySQL, get_diagnoses_history only returns expired (Current=FALSE) '
-    'versions, and add_diagnosis stores deltas under the diagnosis id while '
-    'the engine names them attention / stress_ratio / impulse_error_rate. '
-    'Treatment_Service._latest_deltas therefore finds no current delta and '
-    'falls back to the severe band.'))
 def test_latest_diagnosis_deltas_reach_treatment_bands(test_db):
+    """Was a strict xfail: history returned only expired versions and deltas
+    were stored under the diagnosis id (attention_span) instead of the
+    engine's name (attention), so the bands fell back to severe."""
     _deploy(test_db)
     from services.Data_service import Data_Service
     from services.Interfaces import SigletonMeta
@@ -232,3 +242,29 @@ def test_latest_diagnosis_deltas_reach_treatment_bands(test_db):
     creep = next(r['value'] for r in plan if r['diagnosis_id'] == 'attention_span')
     SigletonMeta._instances.clear()
     assert creep == 2  # moderate; the severe fallback gives 0
+
+def test_content_gaps_clear_and_gap_topic_limits_its_skill(test_db):
+    _deploy(test_db)
+    from services.storage.mysql_repo import SqlAlchemyRepository
+
+    repo = SqlAlchemyRepository()
+    repo.add_student('S1')
+    for skill in ('KC-1', 'KC-2'):
+        repo.add_skill(skill, [], lesson_id='L1', unit_id='U1')
+        for bloom in ('Remember', 'Apply'):
+            repo.add_question(
+                q_id=f'{skill}-{bloom}', skill_cluster_id=skill, question_text='t',
+                explanation='e', question_type='mcq', unit_id='U1', lesson_id='L1',
+                attrs={'bloom_taxonomy_level': bloom})
+        repo.update_priors('S1', skill, 0.1)
+
+    repo.update_content_gaps('S1', {'KC-1': 'Gap_Absence', 'KC-2': 'Gap_Absence'})
+    assert repo.get_content_gaps('S1') == {'KC-1': 'Gap_Absence', 'KC-2': 'Gap_Absence'}
+    #KC-2 recovered: the full map no longer has it, so its gap clears
+    repo.update_content_gaps('S1', {'KC-1': 'Gap_Absence'})
+    assert repo.get_content_gaps('S1') == {'KC-1': 'Gap_Absence'}
+
+    #a skill Topic limits the condition to that skill (it used to be ignored)
+    gap = {'Topic': 'KC-1', 'Attribute': 'bloom_taxonomy_level', 'Operator': 'in',
+           'Threshold': ['Remember', 'Understand']}
+    assert set(repo.query([gap])) == {'KC-1-Remember'}

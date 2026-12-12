@@ -81,14 +81,25 @@ implusivity = impulsiveness_ratio
 
 
 
+#processing speed: time pressure is a computed measure, the question's
+#time_pressure_index (1-5, logical steps per second of solving time, set by
+#the question pipeline). High pressure = the top quartile of the student's
+#answered questions (ties included), as working memory splits on load.
+#delta = error on low-pressure questions - error on high-pressure ones; more
+#errors under pressure gives a lower delta, which is worse, as for
+#language/reasoning/working memory
 def processing_speed(df):
-    tp_col = 'time_pressure_flag' if 'time_pressure_flag' in df.columns else 'time_pressure'
-    time_pressure=df[df[tp_col]==1]
-    no_time_pressure=df[df[tp_col]==0]
-
-    delta=time_pressure['error'].mean()-no_time_pressure['error'].mean()
-
-    return delta
+    if 'time_pressure_index' not in df.columns:
+        return np.nan
+    pressure = pd.to_numeric(df['time_pressure_index'], errors='coerce')
+    if pressure.notna().sum() == 0:
+        return np.nan
+    cut = pressure.quantile(0.75)
+    high = df[pressure >= cut]['error'].mean()
+    low = df[pressure < cut]['error'].mean()
+    if pd.isna(high) or pd.isna(low):
+        return np.nan
+    return low - high
 
 
 #reasoning
@@ -103,16 +114,19 @@ def reasoning(df):
     return delta
 
     
-#language difficulty
+#language: excess error on questions the pipeline tags language_challenging
+#(negation, exception, uncommon vocabulary, indirect phrasing, grammatical
+#complexity; services/question_processing/language_tools.py) over the rest.
+#delta = error on plain questions - error on challenging ones; lower is worse
 def language(df):
-    q1=df[df['language_level']=='Q1']
-    q1_error=q1['error'].mean()
-
-    q4=df[df['language_level']=='Q4']
-    q4_error=q4['error'].mean()
-
-    delta=q1_error-q4_error
-    return delta
+    if 'language_challenging' not in df.columns:
+        return np.nan
+    challenging = df['language_challenging'].fillna(False).astype(bool)
+    hard_error = df[challenging]['error'].mean()
+    plain_error = df[~challenging]['error'].mean()
+    if pd.isna(hard_error) or pd.isna(plain_error):
+        return np.nan
+    return plain_error - hard_error
 
 
 #cognitive flexibility

@@ -53,7 +53,10 @@ def _write_back(data_service, enriched) -> int:
             'cognitive_load_index': int(row.get('cognitive_load_index') or 0),
             'cognitive_load': float(row.get('cognitive_load_index') or 0.0),
             'time_pressure_index': int(row.get('time_pressure_index') or 1),
-            'language_challenge_type': row.get('language_challenge_type'),
+            # language_challenging / language_challenge_type are not rewritten:
+            # Data_Service.add_question stores them once per question (supplied
+            # tags win, otherwise language_tools detection); rewriting the type
+            # here replaced supplied tags with the detected ones
             'p_t': float(row.get('p_t') or 0.0),
             'p_s': float(row.get('p_s') or 0.0),
             'p_g': float(row.get('p_g') or 0.0),

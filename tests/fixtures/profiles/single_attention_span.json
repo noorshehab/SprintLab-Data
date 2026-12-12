@@ -1,0 +1,103 @@
+{
+ "profile_id": "single_attention_span",
+ "archetype": "Single diagnosis - Attention",
+ "description": "Average student whose focus fades during a match: error probability climbs linearly from the first to the tenth question.",
+ "source": "treatments_layout",
+ "base": "average",
+ "latent_masteries": {
+  "SKILL_ACIDS_ALKALIS_NEUTRALISATION": 0.81,
+  "SKILL_AEROBIC_VS_ANAEROBIC_WORD_EQUATIONS": 0.82,
+  "SKILL_BACTERIAL_ANAEROBIC_RESPIRATION": 0.82,
+  "SKILL_BILE_AND_PH_NEUTRALISATION": 0.79,
+  "SKILL_BOILING_POINT_INTERMOLECULAR_FORCES": 0.81,
+  "SKILL_CARBON_DIOXIDE_LIMEWATER_TEST": 0.86,
+  "SKILL_ELECTRODE_REDOX_REACTIONS": 0.79,
+  "SKILL_EXPERIMENTAL_CONTROLS": 0.81,
+  "SKILL_HUMAN_ANAEROBIC_RESPIRATION": 0.77,
+  "SKILL_NUTRITION_ASSIMILATION_DEFINITIONS": 0.78,
+  "SKILL_PETROLEUM_FRACTIONS": 0.84,
+  "SKILL_PHOTOSYNTHESIS_LIMITING_REQUIREMENTS": 0.79,
+  "SKILL_REDOX_ELECTRON_TRANSFER": 0.71,
+  "SKILL_YEAST_FERMENTATION_GAS_TEST": 0.74,
+  "u1.l1.o1.sc_density": 0.88,
+  "u1.l2.o1.sc_atomic_num": 0.81,
+  "u1.l2.o1.sc_config": 0.74,
+  "u2.l1.o1.sc_pe_ke": 0.78,
+  "u2.l2.o1.sc_conservation": 0.73,
+  "u2.l3.o1.sc_heat_transfer": 0.79,
+  "u3.l1.o1.sc_taxonomy": 0.77,
+  "u3.l2.o1.sc_adaptation": 0.83
+ },
+ "diagnoses": [
+  {
+   "type": "attention_span",
+   "severity": "moderate",
+   "target_delta": 2.0,
+   "rule": "ci",
+   "mean": 2.679,
+   "std": 0.546
+  }
+ ],
+ "non_diagnosed_targets": {
+  "language": 0.0,
+  "working_memory": -0.05,
+  "processing_speed": 0.0,
+  "flexibility": 0.0,
+  "reasoning": -0.05,
+  "stress": 1.0,
+  "impulsiveness": 0.1
+ },
+ "behavioral_noise": {
+  "guess": 0.25,
+  "slip": 0.05
+ },
+ "content_gaps": {
+  "knowledge_absence": [],
+  "weak_prior_knowledge": [],
+  "gap_concept": []
+ },
+ "effects": {
+  "attention": {
+   "extra_error_at_end": 0.45
+  }
+ },
+ "expected": {
+  "diagnoses": [
+   "attention_span"
+  ],
+  "engine_also_flags": {
+   "flexibility": "single-run noise: with 200 answers on 27 questions this metric's spread between runs is wider than the gap between this student and the cutoff (the cutoff is the impaired population's mean, so a student well clear of it on average still crosses it in some runs) (fires in 25% of calibration runs)"
+  },
+  "xfail": {
+   "true_positives": {
+    "reason": "attention_span fires in 75% of calibration runs: effect too weak on this set",
+    "strict": false
+   }
+  },
+  "calibration": {
+   "seeds": 16,
+   "matches": 20,
+   "error_rate": 0.396,
+   "fired": {
+    "attention_span": 0.75,
+    "flexibility": 0.25,
+    "frustration": 0.0625,
+    "processing_speed": 0.0625,
+    "reasoning": 0.125,
+    "working_memory": 0.0625
+   },
+   "mean_metrics": {
+    "language": -0.004,
+    "working_memory": 0.009,
+    "processing_speed": 0.019,
+    "flexibility": 0.038,
+    "attention": 2.468,
+    "reasoning": -0.035,
+    "frustration": -0.173,
+    "stress_ratio": 1.256,
+    "impulse_error_rate": 0.109
+   },
+   "bkt_mae": 0.376
+  }
+ }
+}

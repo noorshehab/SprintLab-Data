@@ -1,20 +1,24 @@
 from __future__ import annotations
 from typing import Any, List, Optional
 from sqlalchemy import String, Float, Integer, Boolean, ForeignKey, Table, Column
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, reconstructor
 from services.Interfaces import CrystalText 
 
 class Base(DeclarativeBase):
     pass
 
 class Unit(Base):
-    __tablename__ = "units"
-    unit_id: Mapped[str] = mapped_column(String(50), primary_key=True)
-    language: Mapped[str] = mapped_column(String(10), default="en")
-    curriculum: Mapped[str] = mapped_column(String(100), default="")
-    grade: Mapped[str] = mapped_column(String(20), default="")
-    unit_name: Mapped[str] = mapped_column(String(255), default="")
-    unit_content: Mapped[str] = mapped_column(String(1000), default="")
+    __tablename__ = "Unit"
+    unit_version_id: Mapped[str] = mapped_column("UnitVersionID", String(64), primary_key=True)
+    unit_id: Mapped[str] = mapped_column("UnitID", String(64))
+    language: Mapped[str] = mapped_column("Language", String(16), default="en")
+    curriculum: Mapped[str] = mapped_column("Curriculum", String(64), default="")
+    grade: Mapped[str] = mapped_column("Grade", String(32), default="")
+    unit_name: Mapped[str] = mapped_column("UnitName", String(255), default="")
+    unit_content: Mapped[Optional[str]] = mapped_column("UnitContent", String)
+    valid_from: Mapped[Optional[str]] = mapped_column("ValidFrom", String(50))
+    valid_to: Mapped[Optional[str]] = mapped_column("ValidTo", String(50))
+    current: Mapped[bool] = mapped_column("Current", Boolean, default=True)
 
     def __init__(
         self,
@@ -24,6 +28,10 @@ class Unit(Base):
         grade: str = "",
         unit_name: str = "",
         unit_content: str = "",
+        unit_version_id: str = "",
+        valid_from: str | None = None,
+        valid_to: str | None = None,
+        current: bool = True,
     ) -> None:
         self.unit_id = unit_id
         self.language = language
@@ -31,17 +39,25 @@ class Unit(Base):
         self.grade = grade
         self.unit_name = unit_name
         self.unit_content = unit_content
+        self.unit_version_id = unit_version_id
+        self.valid_from = valid_from
+        self.valid_to = valid_to
+        self.current = current
 
     def __repr__(self) -> str:
         return f"Unit({self.unit_id!r}, name={self.unit_name!r})"
 
 
 class Lesson(Base):
-    __tablename__ = "lessons"
-    lesson_id: Mapped[str] = mapped_column(String(50), primary_key=True)
-    unit_id: Mapped[str] = mapped_column(ForeignKey("units.unit_id"))
-    lesson_name: Mapped[str] = mapped_column(String(255), default="")
-    lesson_content: Mapped[str] = mapped_column(String(1000), default="")
+    __tablename__ = "Lesson"
+    lesson_version_id: Mapped[str] = mapped_column("LessonVersionID", String(64), primary_key=True)
+    unit_id: Mapped[str] = mapped_column("UnitID", String(64))
+    lesson_id: Mapped[str] = mapped_column("LessonID", String(64))
+    lesson_name: Mapped[str] = mapped_column("LessonName", String(255), default="")
+    lesson_content: Mapped[Optional[str]] = mapped_column("LessonContent", String)
+    valid_from: Mapped[Optional[str]] = mapped_column("ValidFrom", String(50))
+    valid_to: Mapped[Optional[str]] = mapped_column("ValidTo", String(50))
+    current: Mapped[bool] = mapped_column("Current", Boolean, default=True)
 
     def __init__(
         self,
@@ -49,43 +65,73 @@ class Lesson(Base):
         unit_id: str = "",
         lesson_name: str = "",
         lesson_content: str = "",
+        lesson_version_id: str = "",
+        valid_from: str | None = None,
+        valid_to: str | None = None,
+        current: bool = True,
     ) -> None:
         self.lesson_id = lesson_id
         self.unit_id = unit_id
         self.lesson_name = lesson_name
         self.lesson_content = lesson_content
+        self.lesson_version_id = lesson_version_id
+        self.valid_from = valid_from
+        self.valid_to = valid_to
+        self.current = current
 
     def __repr__(self) -> str:
         return f"Lesson({self.lesson_id!r}, name={self.lesson_name!r})"
 
 
 class LearningObjective(Base):
-    __tablename__ = "learning_objectives"
-    learning_objective_id: Mapped[str] = mapped_column(String(50), primary_key=True)
-    lesson_id: Mapped[str] = mapped_column(ForeignKey("lessons.lesson_id"))
-    learning_objective_content: Mapped[str] = mapped_column(String(1000), default="")
+    __tablename__ = "LearningObjective"
+    learning_objective_version_id: Mapped[str] = mapped_column(
+        "LearningObjectiveVersionID", String(64), primary_key=True)
+    lesson_id: Mapped[str] = mapped_column("LessonID", String(64))
+    learning_objective_id: Mapped[str] = mapped_column(
+        "LearningObjectiveID", String(64))
+    learning_objective_content: Mapped[Optional[str]] = mapped_column(
+        "LearningObjectiveContent", String)
+    valid_from: Mapped[Optional[str]] = mapped_column("ValidFrom", String(50))
+    valid_to: Mapped[Optional[str]] = mapped_column("ValidTo", String(50))
+    current: Mapped[bool] = mapped_column("Current", Boolean, default=True)
 
     def __init__(
         self,
         learning_objective_id: str = "",
         lesson_id: str = "",
         learning_objective_content: str = "",
+        learning_objective_version_id: str = "",
+        valid_from: str | None = None,
+        valid_to: str | None = None,
+        current: bool = True,
     ) -> None:
         self.learning_objective_id = learning_objective_id
         self.lesson_id = lesson_id
         self.learning_objective_content = learning_objective_content
+        self.learning_objective_version_id = learning_objective_version_id
+        self.valid_from = valid_from
+        self.valid_to = valid_to
+        self.current = current
 
     def __repr__(self) -> str:
         return f"LearningObjective({self.learning_objective_id!r})"
 
 
 class SkillCluster(Base):
-    __tablename__ = "skill_clusters"
-    skill_cluster_id: Mapped[str] = mapped_column(String(50), primary_key=True)
-    lesson_id: Mapped[str] = mapped_column(ForeignKey("lessons.lesson_id"))
-    unit_id: Mapped[str] = mapped_column(ForeignKey("units.unit_id"))
-    learning_objective_id: Mapped[Optional[str]] = mapped_column(ForeignKey("learning_objectives.learning_objective_id"))
-    skill_cluster_content: Mapped[str] = mapped_column(String(1000), default="")
+    __tablename__ = "SkillCluster"
+    skill_cluster_version_id: Mapped[str] = mapped_column(
+        "SkillClusterVersionID", String(64), primary_key=True)
+    skill_cluster_id: Mapped[str] = mapped_column("SkillClusterID", String(64))
+    lesson_id: Mapped[str] = mapped_column("LessonID", String(64))
+    unit_id: Mapped[Optional[str]] = mapped_column("UnitID", String(64))
+    learning_objective_id: Mapped[Optional[str]] = mapped_column(
+        "LearningObjectiveID", String(64))
+    skill_cluster_content: Mapped[Optional[str]] = mapped_column(
+        "SkillClusterContent", String)
+    valid_from: Mapped[Optional[str]] = mapped_column("ValidFrom", String(50))
+    valid_to: Mapped[Optional[str]] = mapped_column("ValidTo", String(50))
+    current: Mapped[bool] = mapped_column("Current", Boolean, default=True)
     
     def __init__(
         self,
@@ -95,13 +141,21 @@ class SkillCluster(Base):
         learning_objective_id: str | None = None,
         skill_cluster_content: str = "",
         similar_skills: list[str] | None = None,
+        skill_cluster_version_id: str = "",
+        valid_from: str | None = None,
+        valid_to: str | None = None,
+        current: bool = True,
     ) -> None:
         self.skill_cluster_id = skill_cluster_id
+        self.skill_cluster_version_id = skill_cluster_version_id
         self.id = skill_cluster_id
         self.lesson_id = lesson_id
         self.unit_id = unit_id
         self.learning_objective_id = learning_objective_id
         self.skill_cluster_content = skill_cluster_content
+        self.valid_from = valid_from
+        self.valid_to = valid_to
+        self.current = current
         self.similar = similar_skills or []
 
     def get_similar(self) -> list[str]:
@@ -114,20 +168,25 @@ class SkillCluster(Base):
 skill_similarities = Table(
     "skill_similarities",
     Base.metadata,
-    Column("skill_id", String(50), ForeignKey("skill_clusters.skill_cluster_id"), primary_key=True),
-    Column("similar_skill_id", String(50), ForeignKey("skill_clusters.skill_cluster_id"), primary_key=True),
+    Column("skill_id", String(64), primary_key=True),
+    Column("similar_skill_id", String(64), primary_key=True),
 )
 
 class Option(Base):
-    __tablename__ = "options"
-    option_id: Mapped[str] = mapped_column(String(50), primary_key=True)
-    question_id: Mapped[str] = mapped_column(ForeignKey("questions.q_id"))
-    content: Mapped[str] = mapped_column(String(1000), default="")
-    is_correct: Mapped[bool] = mapped_column(Boolean, default=False)
-    display_order: Mapped[int] = mapped_column(Integer, default=0)
-    content_gap_type: Mapped[Optional[str]] = mapped_column(String(100))
-    distractor_reading_trap: Mapped[bool] = mapped_column(Boolean, default=False)
-    distractor_impulsive: Mapped[bool] = mapped_column(Boolean, default=False)
+    __tablename__ = "Options"
+    option_id: Mapped[str] = mapped_column("OptionID", String(64), primary_key=True)
+    question_id: Mapped[str] = mapped_column(
+        "QuestionID", String(64), ForeignKey("QuestionContent.QuestionID"))
+    content: Mapped[str] = mapped_column("OptionText", String)
+    is_correct: Mapped[bool] = mapped_column("IsCorrect", Boolean, default=False)
+    display_order: Mapped[int] = mapped_column("DisplayOrder", Integer, default=0)
+    content_gap_type: Mapped[Optional[str]] = mapped_column("ContentGapType", String(128))
+    misconception_tag: Mapped[Optional[str]] = mapped_column(
+        "MisconceptionTag", String(255))
+    distractor_reading_trap: Mapped[Optional[str]] = mapped_column(
+        "DistractorReadingTrap", String(128))
+    distractor_impulsive: Mapped[bool] = mapped_column(
+        "DistractorImpulsive", Boolean, default=False)
     
     def __init__(
         self,
@@ -136,6 +195,7 @@ class Option(Base):
         is_correct: bool = False,
         display_order: int = 0,
         content_gap_type: str | None = None,
+        misconception_tag: str | None = None,
         distractor_reading_trap: bool = False,
         distractor_impulsive: bool = False,
         prior_skill_reference: list[str] | None = None,
@@ -145,6 +205,7 @@ class Option(Base):
         self.is_correct = is_correct
         self.display_order = display_order
         self.content_gap_type = content_gap_type
+        self.misconception_tag = misconception_tag
         self.distractor_reading_trap = distractor_reading_trap
         self.distractor_impulsive = distractor_impulsive
         self.prior_skill_reference = prior_skill_reference or []
@@ -154,30 +215,41 @@ class Option(Base):
 
 
 class QuestionAttributes(Base):
-    __tablename__ = "question_attributes"
-    q_id: Mapped[str] = mapped_column(ForeignKey("questions.q_id"), primary_key=True)
-    difficulty_level: Mapped[float] = mapped_column(Float, default=0.0)
-    bloom_taxonomy_level: Mapped[Optional[str]] = mapped_column(String(50))
-    population_difficulty: Mapped[Optional[float]] = mapped_column(Float)
-    discrimination_index: Mapped[Optional[float]] = mapped_column(Float)
-    time_allowed: Mapped[Optional[float]] = mapped_column(Float)
-    theoretical_solving_time: Mapped[Optional[float]] = mapped_column(Float)
-    dynamic_avg_time: Mapped[Optional[float]] = mapped_column(Float)
-    cognitive_load_index: Mapped[Optional[int]] = mapped_column(Integer)
-    variables_count: Mapped[int] = mapped_column(Integer, default=0)
-    logical_steps: Mapped[int] = mapped_column(Integer, default=0)
-    language_challenging: Mapped[int] = mapped_column(Integer, default=0)
-    language_challenge_type: Mapped[Optional[str]] = mapped_column(String(100))
-    trick_question: Mapped[bool] = mapped_column(Boolean, default=False)
-    visual_dependency: Mapped[bool] = mapped_column(Boolean, default=False)
-    real_world_context: Mapped[bool] = mapped_column(Boolean, default=False)
-    multi_concept_flag: Mapped[bool] = mapped_column(Boolean, default=False)
-    cognitive_load: Mapped[float] = mapped_column(Float, default=0.0)
-    language_level: Mapped[Optional[str]] = mapped_column(String(20))
-    reasoning_level: Mapped[Optional[str]] = mapped_column(String(20))
-    p_t: Mapped[float] = mapped_column(Float, default=0.0)
-    p_s: Mapped[float] = mapped_column(Float, default=0.0)
-    p_g: Mapped[float] = mapped_column(Float, default=0.0)
+    __tablename__ = "QuestionDiagnostics"
+    diagnostics_version_id: Mapped[str] = mapped_column(
+        "DiagnosticsVersion", String(64), primary_key=True, default="")
+    q_id: Mapped[str] = mapped_column(
+        "QuestionID", String(64), ForeignKey("QuestionContent.QuestionID"), index=True)
+    skill_cluster_id: Mapped[Optional[str]] = mapped_column("SkillClusterID", String(64))
+    difficulty_level: Mapped[float] = mapped_column("DifficultyLevel", Float, default=0.0)
+    bloom_taxonomy_level: Mapped[Optional[str]] = mapped_column("BloomTax", String(64))
+    theoretical_solving_time: Mapped[Optional[float]] = mapped_column(
+        "TheoreticalTime", Float)
+    cognitive_load_index: Mapped[Optional[int]] = mapped_column(
+        "CognitiveLoadIndex", Integer)
+    time_pressure_index: Mapped[Optional[int]] = mapped_column(
+        "TimePressureIndex", Integer)
+    variables_count: Mapped[int] = mapped_column("VariablesCount", Integer, default=0)
+    logical_steps: Mapped[int] = mapped_column("LogicalSteps", Integer, default=0)
+    language_challenging: Mapped[bool] = mapped_column(
+        "LanguageChallenging", Boolean, default=False)
+    language_challenge_type: Mapped[Optional[str]] = mapped_column(
+        "LanguageChallengeType", String(128))
+    trick_question: Mapped[bool] = mapped_column("TrickQuestion", Boolean, default=False)
+    visual_dependency: Mapped[bool] = mapped_column(
+        "VisualDependancy", Boolean, default=False)
+    real_world_context: Mapped[bool] = mapped_column(
+        "RealWorldContext", Boolean, default=False)
+    multi_concept_flag: Mapped[bool] = mapped_column(
+        "MultiConceptFlag", Boolean, default=False)
+    language_level: Mapped[Optional[str]] = mapped_column("LanguageLevel", String(64))
+    reasoning_level: Mapped[Optional[str]] = mapped_column("ReasoningLevel", String(64))
+    p_t: Mapped[float] = mapped_column("p_t", Float, default=0.0)
+    p_s: Mapped[float] = mapped_column("p_s", Float, default=0.0)
+    p_g: Mapped[float] = mapped_column("p_g", Float, default=0.0)
+    valid_from: Mapped[Optional[str]] = mapped_column("ValidFrom", String(50))
+    valid_to: Mapped[Optional[str]] = mapped_column("ValidTo", String(50))
+    current: Mapped[bool] = mapped_column("Current", Boolean, default=True)
 
     def __init__(
         self,
@@ -189,6 +261,7 @@ class QuestionAttributes(Base):
         theoretical_solving_time: float | None = None,
         dynamic_avg_time: float | None = None,
         cognitive_load_index: int | None = None,
+        time_pressure_index: int | None = None,
         variables_count: int = 0,
         logical_steps: int = 0,
         language_challenging: int = 0,
@@ -204,7 +277,12 @@ class QuestionAttributes(Base):
         p_t: float = 0.0,
         p_s: float = 0.0,
         p_g: float = 0.0,
+        theoretical_time: float | None = None,
     ) -> None:
+        # theoretical_time is the API's name (QuestionAttributesIn); it used
+        # to crash batch inserts with an unexpected-keyword TypeError
+        if theoretical_time is not None and theoretical_solving_time is None:
+            theoretical_solving_time = theoretical_time
         self.difficulty_level = difficulty_level
         self.bloom_taxonomy_level = bloom_taxonomy_level
         self.population_difficulty = population_difficulty
@@ -213,6 +291,7 @@ class QuestionAttributes(Base):
         self.theoretical_solving_time = theoretical_solving_time
         self.dynamic_avg_time = dynamic_avg_time
         self.cognitive_load_index = cognitive_load_index
+        self.time_pressure_index = time_pressure_index
         self.variables_count = variables_count
         self.logical_steps = logical_steps
         self.language_challenging = language_challenging
@@ -221,6 +300,7 @@ class QuestionAttributes(Base):
         self.visual_dependency = visual_dependency
         self.real_world_context = real_world_context
         self.multi_concept_flag = multi_concept_flag
+        self.prerequisite_concept_ids = list(prerequisite_concept_ids or [])
         self.cognitive_load = cognitive_load
         self.language_level = language_level
         self.reasoning_level = reasoning_level
@@ -228,16 +308,30 @@ class QuestionAttributes(Base):
         self.p_s = p_s
         self.p_g = p_g
 
+    @property
+    def theoretical_time(self) -> float | None:
+        """Canonical time field; aliases the legacy storage columns."""
+        if self.theoretical_solving_time is not None:
+            return self.theoretical_solving_time
+        return self.time_allowed
+
+    @theoretical_time.setter
+    def theoretical_time(self, value: float | None) -> None:
+        self.theoretical_solving_time = value
+        self.time_allowed = value
+
     def get_atts(self) -> dict[str, Any]:
             return {
                 "difficulty_level": self.difficulty_level,
                 "bloom_tax": self.bloom_taxonomy_level,
-                "theoretical_time": self.theoretical_solving_time,
+                "theoretical_time": self.theoretical_time,
                 "variables_count": self.variables_count,
                 "logical_steps": self.logical_steps,
                 "cognitive_load_index": self.cognitive_load_index,
+                "time_pressure_index": self.time_pressure_index,
                 "reasoning_level": self.reasoning_level,
                 "language_level": self.language_level,
+                "language_challenging": bool(self.language_challenging),
                 "language_challenge_type": self.language_challenge_type,
                 "p_g": self.p_g,
                 "p_t": self.p_t,
@@ -248,35 +342,23 @@ class QuestionAttributes(Base):
 
 
 class Question(Base):
-    __tablename__ = "questions"
-    q_id: Mapped[str] = mapped_column(String(50), primary_key=True)
-    question_type: Mapped[str] = mapped_column(String(100), default="")
-    question_text: Mapped[str] = mapped_column(String(2000), default="")
-    question_media_url: Mapped[Optional[str]] = mapped_column(String(500))
-    question_language: Mapped[str] = mapped_column(String(10), default="en")
-    grade: Mapped[Optional[int]] = mapped_column(Integer)
-    grade_band: Mapped[Optional[str]] = mapped_column(String(20))
-    subject: Mapped[Optional[str]] = mapped_column(String(100))
-    unit_id: Mapped[Optional[str]] = mapped_column(ForeignKey("units.unit_id"))
-    lesson_id: Mapped[Optional[str]] = mapped_column(ForeignKey("lessons.lesson_id"))
-    skill_cluster_id: Mapped[Optional[str]] = mapped_column(ForeignKey("skill_clusters.skill_cluster_id"))
-    tag_source: Mapped[Optional[str]] = mapped_column(String(100))
-    tag_confidence_score: Mapped[Optional[float]] = mapped_column(Float)
-    question_status: Mapped[Optional[str]] = mapped_column(String(50))
-    usage_count: Mapped[int] = mapped_column(Integer, default=0)
-    date_created: Mapped[Optional[str]] = mapped_column(String(50))
-    last_updated: Mapped[Optional[str]] = mapped_column(String(50))
-
-    options = relationship("Option", backref="question", cascade="all, delete-orphan")
-    attrs = relationship("QuestionAttributes", backref="question", uselist=False, cascade="all, delete-orphan")
+    __tablename__ = "QuestionContent"
+    q_id: Mapped[str] = mapped_column("QuestionID", String(64), primary_key=True)
+    skill_cluster_id: Mapped[Optional[str]] = mapped_column(
+        "SkillClusterID", String(64))
+    question_text: Mapped[str] = mapped_column("QuestionText", String)
+    explanation: Mapped[str] = mapped_column("Explanation", String)
+    question_type: Mapped[str] = mapped_column("QuestionType", String(64), default="")
+    current: Mapped[bool] = mapped_column("Current", Boolean, default=True)
 
     def __init__(
         self,
         q_id: str = "",
         question_type: str = "",
         question_text: str = "",
+        explanation: str = "",
         question_media_url: str | None = None,
-        question_language: str = "en",
+        question_language: str | None = None,
         language: str = "en",
         grade: int | None = None,
         grade_band: str | None = None,
@@ -300,9 +382,10 @@ class Question(Base):
         self.time_pressure_flag = kwargs.get('time_pressure_flag', False)
         self.question_type = question_type
         self.question_text = question_text
+        self.explanation = explanation
         self.question_media_url = question_media_url
-        self.question_language = question_language
-        self.language = question_language
+        self.question_language = question_language or language
+        self.language = self.question_language
         self.grade = grade
         self.grade_band = grade_band
         self.subject = subject
@@ -325,9 +408,10 @@ class Question(Base):
                     self.options.append(opt)
                 else:
                     self.options.append(Option(**vars(opt)))
-        self.attrs = attrs or QuestionAttributes()
         if isinstance(attrs, dict):
             self.attrs = QuestionAttributes(**attrs)
+        else:
+            self.attrs = attrs or QuestionAttributes()
         for key, val in kwargs.items():
             if hasattr(self.attrs, key):
                 setattr(self.attrs, key, val)
@@ -336,11 +420,11 @@ class Question(Base):
         attr_fields = {
             "difficulty_level", "bloom_taxonomy_level", "population_difficulty",
             "discrimination_index", "time_allowed", "theoretical_solving_time",
-            "dynamic_avg_time", "cognitive_load_index", "variables_count",
-            "logical_steps", "language_challenging", "language_challenge_type",
+            "dynamic_avg_time", "cognitive_load_index", "time_pressure_index",
+            "variables_count", "logical_steps", "language_challenging", "language_challenge_type",
             "trick_question", "visual_dependency", "real_world_context",
             "multi_concept_flag", "cognitive_load", "language_level",
-            "reasoning_level", "p_t", "p_s", "p_g",
+            "reasoning_level", "theoretical_time", "p_t", "p_s", "p_g",
         }
         if name in attr_fields and self.attrs:
             return getattr(self.attrs, name)
@@ -382,31 +466,27 @@ class PreHint(Base, CrystalText):
     __tablename__ = "pre_hints"
     hint_id: Mapped[str] = mapped_column(String(50), primary_key=True)
     hint_text: Mapped[str] = mapped_column(String(2000))
-    topic: Mapped[Optional[str]] = mapped_column(String(100))
-    content_gap_type: Mapped[Optional[str]] = mapped_column(String(100))
-    diagnosis: Mapped[Optional[str]] = mapped_column(String(100))
-    hint_type: Mapped[str] = mapped_column(String(50), default="content_gap")
+    diagnosis: Mapped[Optional[str]] = mapped_column(String(64))
+    hint_type: Mapped[str] = mapped_column(String(50), default="diagnosis")
 
     def __init__(
         self,
         hint_id: str,
         hint_text: str,
-        topic: str | None = None,
-        content_gap_type: str | None = None,
         diagnosis: str | None = None,
-        hint_type: str = "content_gap",
+        hint_type: str = "diagnosis",
     ) -> None:
-        super().__init__(hint_text, hint_id)
-        self.topic = topic
-        self.content_gap_type = content_gap_type
+        CrystalText.__init__(self, hint_text, hint_id)
+        self.hint_id = hint_id
+        self.hint_text = hint_text
         self.diagnosis = diagnosis
         self.hint_type = hint_type
 
-    def get_topic(self) -> str | None:
-        return self.topic
-
-    def get_content_gap_type(self) -> str | None:
-        return self.content_gap_type
+    @reconstructor
+    def _init_on_load(self) -> None:
+        # rows loaded from MySQL skip __init__; without this get_text() raised
+        # AttributeError and GET /hints/pre returned 500 on staging
+        CrystalText.__init__(self, self.hint_text, self.hint_id)
 
     def get_diagnosis(self) -> str | None:
         return self.diagnosis
@@ -419,7 +499,8 @@ class PostHint(Base, CrystalText):
     __tablename__ = "post_hints"
     hint_id: Mapped[str] = mapped_column(String(50), primary_key=True)
     hint_text: Mapped[str] = mapped_column(String(2000))
-    question_id: Mapped[str] = mapped_column(ForeignKey("questions.q_id"))
+    question_id: Mapped[str] = mapped_column(
+        ForeignKey("QuestionContent.QuestionID"))
     hint_order: Mapped[int] = mapped_column(Integer, default=0)
 
     def __init__(
@@ -429,9 +510,15 @@ class PostHint(Base, CrystalText):
         question_id: str,
         hint_order: int = 0,
     ) -> None:
-        super().__init__(hint_text, hint_id)
+        CrystalText.__init__(self, hint_text, hint_id)
+        self.hint_id = hint_id
+        self.hint_text = hint_text
         self.question_id = question_id
         self.hint_order = hint_order
+
+    @reconstructor
+    def _init_on_load(self) -> None:
+        CrystalText.__init__(self, self.hint_text, self.hint_id)
 
     def get_question_id(self) -> str:
         return self.question_id
@@ -440,37 +527,14 @@ class PostHint(Base, CrystalText):
         return self.hint_order
 
 
-class PlayHint(Base, CrystalText):
-    __tablename__ = "play_hints"
-    hint_id: Mapped[str] = mapped_column(String(50), primary_key=True)
-    hint_text: Mapped[str] = mapped_column(String(2000))
-    q_id: Mapped[str] = mapped_column(ForeignKey("questions.q_id"))
-    hint_order: Mapped[int] = mapped_column(Integer, default=0)
-
-    def __init__(
-        self,
-        hint_id: str,
-        hint_text: str,
-        q_id: str,
-        hint_order: int = 0,
-    ) -> None:
-        super().__init__(hint_text, hint_id)
-        self.q_id = q_id
-        self.hint_order = hint_order
-
-    def get_q_id(self) -> str:
-        return self.q_id
-
-    def get_hint_order(self) -> int:
-        return self.hint_order
-
-
 class Match(Base):
-    __tablename__ = "matches"
-    match_id: Mapped[str] = mapped_column(String(50), primary_key=True)
-    created_timestamp: Mapped[str] = mapped_column(String(50), default="")
-    match_type: Mapped[str] = mapped_column(String(100), default="")
-    num_participants: Mapped[int] = mapped_column(Integer, default=1)
+    __tablename__ = "Match"
+    match_id: Mapped[str] = mapped_column("MatchID", String(64), primary_key=True)
+    created_timestamp: Mapped[str] = mapped_column(
+        "CreatedTimeStamp", String(50), default="")
+    match_type: Mapped[str] = mapped_column("MatchType", String(64), default="")
+    num_participants: Mapped[int] = mapped_column(
+        "NumParticipants", Integer, default=1)
 
     def __init__(
         self,
@@ -489,17 +553,21 @@ class Match(Base):
 
 
 class Response(Base):
-    __tablename__ = "responses"
-    response_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    match_id: Mapped[str] = mapped_column(String(50), ForeignKey("matches.match_id"))
-    student_id: Mapped[str] = mapped_column(String(50), ForeignKey("students.student_id"))
-    question_id: Mapped[str] = mapped_column(String(50), ForeignKey("questions.q_id"))
-    stress_triggers: Mapped[int] = mapped_column(Integer, default=0)
-    option_id: Mapped[Optional[str]] = mapped_column(String(50))
-    error: Mapped[bool] = mapped_column(Boolean, default=False)
-    hints_used: Mapped[int] = mapped_column(Integer, default=0)
-    time_out: Mapped[bool] = mapped_column(Boolean, default=False)
-    response_time: Mapped[float] = mapped_column(Float, default=0.0)
+    __tablename__ = "Response"
+    match_id: Mapped[str] = mapped_column(
+        "MatchID", String(64), ForeignKey("Match.MatchID"), primary_key=True)
+    student_id: Mapped[str] = mapped_column(
+        "StudentID", String(64), ForeignKey("Student.StudentID"), primary_key=True)
+    question_id: Mapped[str] = mapped_column(
+        "QuestionID", String(64), ForeignKey("QuestionContent.QuestionID"),
+        primary_key=True)
+    stress_triggers: Mapped[int] = mapped_column("StressTriggers", Integer, default=0)
+    option_id: Mapped[Optional[str]] = mapped_column(
+        "OptionID", String(64), ForeignKey("Options.OptionID"))
+    error: Mapped[bool] = mapped_column("Error", Boolean, default=False)
+    hints_used: Mapped[int] = mapped_column("HintsUsed", Integer, default=0)
+    time_out: Mapped[bool] = mapped_column("TimeOut", Boolean, default=False)
+    response_time: Mapped[float] = mapped_column("ResponseTime", Float, default=0.0)
 
     def __init__(
         self,
@@ -528,9 +596,10 @@ class Response(Base):
 
 
 class StudentClass(Base):
-    __tablename__ = "student_classes"
-    student_id: Mapped[str] = mapped_column(String(50), ForeignKey("students.student_id"), primary_key=True)
-    class_id: Mapped[str] = mapped_column(String(50), primary_key=True)
+    __tablename__ = "StudentClass"
+    student_id: Mapped[str] = mapped_column(
+        "StudentID", String(64), ForeignKey("Student.StudentID"), primary_key=True)
+    class_id: Mapped[str] = mapped_column("ClassID", String(64), primary_key=True)
 
     def __init__(self, student_id: str = "", class_id: str = "") -> None:
         self.student_id = student_id
@@ -541,15 +610,17 @@ class StudentClass(Base):
 
 
 class StudentMasteryLevel(Base):
-    __tablename__ = "student_mastery_levels"
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    timestamp: Mapped[str] = mapped_column(String(50), default="")
-    current: Mapped[bool] = mapped_column(Boolean, default=True)
-    student_id: Mapped[str] = mapped_column(String(50), ForeignKey("students.student_id"))
-    skill_cluster_id: Mapped[str] = mapped_column(String(50), ForeignKey("skill_clusters.skill_cluster_id"))
-    mastery: Mapped[float] = mapped_column(Float, default=0.0)
-    content_gap: Mapped[bool] = mapped_column(Boolean, default=False)
-    content_gap_type: Mapped[Optional[str]] = mapped_column(String(100))
+    __tablename__ = "StudentMasteryLevels"
+    student_id: Mapped[str] = mapped_column(
+        "StudentID", String(64), ForeignKey("Student.StudentID"), primary_key=True)
+    skill_cluster_id: Mapped[str] = mapped_column(
+        "SkillClusterID", String(64), primary_key=True)
+    timestamp: Mapped[str] = mapped_column("Timestamp", String(50), primary_key=True)
+    current: Mapped[bool] = mapped_column("Current", Boolean, default=True)
+    mastery: Mapped[float] = mapped_column("Mastery", Float, default=0.0)
+    content_gap: Mapped[bool] = mapped_column("ContentGap", Boolean, default=False)
+    content_gap_type: Mapped[Optional[str]] = mapped_column(
+        "ContentGapType", String(128))
 
     def __init__(
         self, 
@@ -567,7 +638,7 @@ class StudentMasteryLevel(Base):
         self.content_gap = content_gap
         self.content_gap_type = content_gap_type
         self.timestamp=timestamp
-        self.current=True
+        self.current=current
 
     def __repr__(self) -> str:
         return f"StudentMasteryLevel(s={self.student_id!r}, skill={self.skill_cluster_id!r}, m={self.mastery})"
@@ -583,57 +654,119 @@ class Treatment(Base):
 
 
 class DiagnosticThreshold(Base):
-    __tablename__ = "diagnostic_thresholds"
-    diagnosis_id: Mapped[str] = mapped_column(String(50), primary_key=True)
-    diagnosis_name: Mapped[str] = mapped_column(String(255), default="")
-    threshold: Mapped[float] = mapped_column(Float, default=0.0)
-    timestamp: Mapped[str] = mapped_column(String(50), default="")
-    current: Mapped[bool] = mapped_column(Boolean, default=True)
+    __tablename__ = "DiagnosticThresholds"
+
+    diagnosis_version_id: Mapped[str] = mapped_column(
+        "DiagnosisVersionID", String(64), primary_key=True)
+    diagnosis_id: Mapped[str] = mapped_column("DiagnosisID", String(64), index=True)
+    diagnosis_name: Mapped[str] = mapped_column(
+        "DiagnosisName", String(128), default="")
+    mean: Mapped[Optional[float]] = mapped_column("Mean", Float)
+    std: Mapped[Optional[float]] = mapped_column("Std", Float)
+    sample_size: Mapped[Optional[int]] = mapped_column("SampleSize", Integer)
+    threshold: Mapped[Optional[float]] = mapped_column("Threshold", Float)
+    test_type: Mapped[str] = mapped_column(
+        "TestType", String(16), default="ci")
+    valid_from: Mapped[Optional[str]] = mapped_column("ValidFrom", String(50))
+    valid_to: Mapped[Optional[str]] = mapped_column("ValidTo", String(50))
+    current: Mapped[bool] = mapped_column("Current", Boolean, default=True)
 
     def __init__(
         self,
+        diagnosis_version_id: str = "",
         diagnosis_id: str = "",
         diagnosis_name: str = "",
-        threshold: float = 0.0,
-        timestamp:str="",
-        current:bool =True
+        mean: float | None = None,
+        std: float | None = None,
+        sample_size: int | None = None,
+        threshold: float | None = None,
+        test_type: str = "ci",
+        valid_from: str | None = None,
+        valid_to: str | None = None,
+        current: bool = True,
     ) -> None:
+        self.diagnosis_version_id = diagnosis_version_id
         self.diagnosis_id = diagnosis_id
         self.diagnosis_name = diagnosis_name
+        self.mean = mean
+        self.std = std
+        self.sample_size = sample_size
         self.threshold = threshold
-        self.timestamp=timestamp
-        self.current=current
+        self.test_type = test_type
+        self.valid_from = valid_from
+        self.valid_to = valid_to
+        self.current = current
 
     def __repr__(self) -> str:
-        return f"DiagnosticThreshold({self.diagnosis_id!r}, name={self.diagnosis_name!r})"
+        return f"DiagnosticThreshold({self.diagnosis_id!r}, test={self.test_type!r})"
 
 
 class StudentDiagnostic(Base):
-    __tablename__ = "student_diagnostics"
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    student_id: Mapped[str] = mapped_column(String(50), ForeignKey("students.student_id"))
-    diagnosis_id: Mapped[str] = mapped_column(String(50))
-    delta: Mapped[float] = mapped_column(Float, default=0.0)
+    __tablename__ = "StudentDiagnostics"
+    student_id: Mapped[str] = mapped_column(
+        "StudentID", String(64), ForeignKey("Student.StudentID"), primary_key=True)
+    diagnosis_id: Mapped[str] = mapped_column(
+        "DiagnosisID", String(64), primary_key=True)
+    timestamp: Mapped[str] = mapped_column(
+        "Timestamp", String(50), primary_key=True, default="")
+    delta: Mapped[float] = mapped_column("Delta", Float, default=0.0)
+    current: Mapped[bool] = mapped_column("Current", Boolean, default=True)
 
     def __init__(
         self,
         student_id: str = "",
         diagnosis_id: str = "",
         delta: float = 0.0,
+        timestamp: str = "",
+        current: bool = True,
     ) -> None:
         self.student_id = student_id
         self.diagnosis_id = diagnosis_id
         self.delta = delta
+        self.timestamp = timestamp
+        self.current = current
 
     def __repr__(self) -> str:
         return f"StudentDiagnostic(s={self.student_id!r}, d={self.diagnosis_id!r}, delta={self.delta})"
 
 
+class BanditContextStat(Base):
+    """Global MAB reward statistics for one predicted-reward context bucket.
+
+    The bandit is global (not per student), so this table has no StudentID.
+    Count/MeanReward/M2 are the online mean/variance accumulators.
+    """
+    __tablename__ = "BanditContextStats"
+    context_key: Mapped[str] = mapped_column("ContextKey", String(32), primary_key=True)
+    count: Mapped[int] = mapped_column("Count", Integer, default=0)
+    mean_reward: Mapped[float] = mapped_column("MeanReward", Float, default=0.0)
+    m2: Mapped[float] = mapped_column("M2", Float, default=0.0)
+    updated_at: Mapped[Optional[str]] = mapped_column("UpdatedAt", String(50))
+
+    def __init__(
+        self,
+        context_key: str = "",
+        count: int = 0,
+        mean_reward: float = 0.0,
+        m2: float = 0.0,
+        updated_at: str | None = None,
+    ) -> None:
+        self.context_key = context_key
+        self.count = count
+        self.mean_reward = mean_reward
+        self.m2 = m2
+        self.updated_at = updated_at
+
+    def __repr__(self) -> str:
+        return (f"BanditContextStat(key={self.context_key!r}, "
+                f"count={self.count}, mean={self.mean_reward})")
+
+
 class Student(Base):
-    __tablename__ = "students"
-    student_id: Mapped[str] = mapped_column(String(50), primary_key=True)
-    grade_band: Mapped[str] = mapped_column(String(20), default="")
-    curriculum: Mapped[str] = mapped_column(String(100), default="")
+    __tablename__ = "Student"
+    student_id: Mapped[str] = mapped_column("StudentID", String(64), primary_key=True)
+    grade_band: Mapped[str] = mapped_column("GradeBand", String(32), default="")
+    curriculum: Mapped[str] = mapped_column("Curriculum", String(64), default="")
 
     def __init__(
         self,
@@ -654,7 +787,7 @@ class Student(Base):
         self.deltas_history: dict[str, dict] = {}
         self.diagnoses_history: dict[str, list] = {}
         self.priors_history: dict[str, dict] = {}
-        self.treatment_plan: dict[str, tuple[str, dict]] = {}
+        self.treatments: dict[tuple[str, str], dict[str, Any]] = {}
         self.content_gap_types: dict[str, str] = {}
 
     def update_prior(self, kc_id: str, new_prior: float) -> None:
@@ -671,12 +804,17 @@ class Student(Base):
         time: float | None,
         stress_triggers: list | int | None,
         hints_used: int,
-        atag: str | None,
+        atag: list[str] | str | None,
     ) -> None:
         self.responses.append((match_id, date, q_id, response, error, timeout, time, stress_triggers, hints_used, atag))
 
     def add_diagnosis(self, diagnosis: str) -> None:
-        self.diagnoses.append(diagnosis)
+        if diagnosis not in self.diagnoses:
+            self.diagnoses.append(diagnosis)
+
+    def set_diagnoses(self, diagnoses: list) -> None:
+        # each diagnosis run replaces the current set; the history keeps runs
+        self.diagnoses = list(dict.fromkeys(diagnoses))
 
     def add_diagnosis_record(self, timestamp: str, deltas: dict, diagnoses: list) -> None:
         self.deltas_history[timestamp] = deltas
@@ -688,14 +826,20 @@ class Student(Base):
     def get_priors_history(self) -> dict:
         return self.priors_history
 
-    def add_treatment_plan(self, timestamp: str, treatment_name: str, parameters: dict) -> None:
-        self.treatment_plan[treatment_name] = (timestamp, parameters)
+    def upsert_treatment(self, diagnosis_id: str, question_attribute: str,
+                         query_operator: str, value: Any) -> None:
+        self.treatments[(diagnosis_id, question_attribute)] = {
+            'diagnosis_id': diagnosis_id,
+            'question_attribute': question_attribute,
+            'query_operator': query_operator,
+            'value': value,
+        }
 
-    def update_treatment_plan(self, timestamp: str, treatment_name: str, parameters: dict) -> None:
-        self.treatment_plan[treatment_name] = (timestamp, parameters)
+    def clear_treatments(self) -> None:
+        self.treatments.clear()
 
-    def get_treatment_plan(self) -> dict:
-        return self.treatment_plan
+    def get_treatments(self) -> list[dict[str, Any]]:
+        return [dict(row) for row in self.treatments.values()]
 
     def update_content_gaps(self, content_gap_types: dict) -> None:
         self.content_gap_types = dict(content_gap_types)

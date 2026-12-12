@@ -83,9 +83,27 @@ def test_student_state_writes(repo):
     repo.add_priors_history('S1', ts, {'KC-1': 0.5})
     assert ts in student.get_priors_history()
 
-    repo.update_treatment_plan('S1', ts, 'treatment_plan',
-                               ({'general': {}}, {'specific': {}}))
-    assert 'treatment_plan' in student.get_treatment_plan()
+    repo.create_treatment('S1', 'language', 'language_level', '==', 'Q1')
+    assert repo.get_treatments('S1') == [{
+        'diagnosis_id': 'language',
+        'question_attribute': 'language_level',
+        'query_operator': '==',
+        'value': 'Q1',
+    }]
+
+
+def test_bandit_stats_roundtrip(repo):
+    repo.upsert_bandit_stats({
+        '0.30': {'count': 2, 'mean': 0.4, 'm2': 0.08},
+    })
+    repo.upsert_bandit_stats({
+        '0.3': {'count': 3, 'mean': 0.5, 'm2': 0.12},
+    })
+
+    stats = repo.get_bandit_stats()
+    assert stats == {
+        '0.30': {'count': 3, 'mean': 0.5, 'm2': 0.12},
+    }
 
 
 def test_skills(repo):
@@ -93,6 +111,24 @@ def test_skills(repo):
     assert repo.get_skill('KC-1').get_similar() == ['KC-2']
     repo.add_skill('KC-1', ['other'])  # first write wins
     assert repo.get_skill('KC-1').get_similar() == ['KC-2']
+
+
+def test_post_feedback_cache_roundtrip(repo):
+    assert repo.get_post_feedback('missing') is None
+
+    repo.upsert_post_feedback(
+        'key-1', 'misconception', 'v1', 'model', 'q1', 'q1-B',
+        {'misconception_callout': 'Callout'})
+
+    cached = repo.get_post_feedback('key-1')
+    assert cached['pipeline_type'] == 'misconception'
+    assert cached['question_id'] == 'q1'
+    assert cached['answer_id'] == 'q1-B'
+    assert cached['post_feedback'] == {'misconception_callout': 'Callout'}
+
+    cached['post_feedback']['misconception_callout'] = 'Changed'
+    assert repo.get_post_feedback('key-1')['post_feedback'][
+        'misconception_callout'] == 'Callout'
 
 
 class FakePostgresRepository(DataRepository):
@@ -128,6 +164,57 @@ class FakePostgresRepository(DataRepository):
     def get_skill(self, skill_id):
         return None
 
+    def add_unit(self, unit):
+        pass
+
+    def get_unit(self, unit_id):
+        return None
+
+    def add_lesson(self, lesson):
+        pass
+
+    def get_lesson(self, lesson_id):
+        return None
+
+    def add_learning_objective(self, learning_objective):
+        pass
+
+    def get_learning_objective(self, learning_objective_id):
+        return None
+
+    def get_priors(self, student_id):
+        return {}
+
+    def get_responses(self, student_id):
+        return []
+
+    def get_response_records(self, student_id):
+        return []
+
+    def count_responses(self, student_id):
+        return 0
+
+    def get_last_diagnosis_timestamp(self, student_id):
+        return None
+
+    def count_responses_since(self, student_id, timestamp):
+        return 0
+
+    def get_diagnoses(self, student_id):
+        return []
+
+    def get_diagnoses_history(self, student_id, window=2):
+        return []
+
+    def get_content_gaps(self, student_id):
+        return {}
+
+    def get_priors_history(self, student_id, window=2):
+        return []
+
+    def create_match(self, match_id, match_type, num_participants=1):
+        pass
+
     def update_priors(self, student_id, skill_id, new_prior):
         pass
 
@@ -143,7 +230,17 @@ class FakePostgresRepository(DataRepository):
     def add_priors_history(self, student_id, timestamp, priors):
         pass
 
-    def update_treatment_plan(self, student_id, timestamp, treatment_name, parameters):
+    def create_treatment(self, student_id, diagnosis_id, question_attribute,
+                         query_operator, value):
+        pass
+
+    def get_treatments(self, student_id):
+        return []
+
+    def replace_treatments(self, student_id, treatments):
+        pass
+
+    def clear_treatments(self, student_id):
         pass
 
     def query(self, parameters):
@@ -155,17 +252,20 @@ class FakePostgresRepository(DataRepository):
     def get_pre_hint(self, hint_id):
         return None
 
-    def get_pre_hints_by_topic(self, topic):
-        return []
-
-    def get_pre_hints_by_content_gap_type(self, topic, content_gap_type):
-        return []
-
     def get_pre_hints_by_diagnosis(self, diagnosis):
         return []
 
     def list_pre_hints(self):
         return []
+
+    def get_diagnostic_thresholds(self):
+        return {}
+
+    def get_bandit_stats(self):
+        return {}
+
+    def upsert_bandit_stats(self, stats):
+        pass
 
     def add_post_hint(self, post_hint):
         pass
@@ -179,18 +279,12 @@ class FakePostgresRepository(DataRepository):
     def list_post_hints(self):
         return []
 
-    def add_play_hint(self, play_hint):
-        pass
-
-    def get_play_hint(self, hint_id):
+    def get_post_feedback(self, cache_key):
         return None
 
-    def get_play_hints_by_question(self, q_id):
-        return []
-
-    def list_play_hints(self):
-        return []
-
+    def upsert_post_feedback(self, cache_key, pipeline_type, template_version,
+                             model, question_id, answer_id, post_feedback):
+        pass
 
 def test_swap_test_data_service_accepts_any_repository():
     fake = FakePostgresRepository()
@@ -204,3 +298,31 @@ def test_swap_test_data_service_accepts_any_repository():
 def test_default_repository_is_in_memory():
     ds = Data_Service()
     assert isinstance(ds.repository, InMemoryRepository)
+
+
+def test_query_builder_carries_explanation_and_misconception_tag():
+    from services.Entities import Option, Question
+    from services.storage.queries import QueryBuilder
+
+    qb = QueryBuilder()
+    question = Question(
+        q_id='q1', skill_cluster_id='KC-1', question_text='prompt',
+        explanation='because the mitochondrion produces ATP',
+        options=[
+            Option(option_id='o1', content='A', is_correct=True),
+            Option(option_id='o2', content='B', misconception_tag='power-vs-energy'),
+        ],
+    )
+
+    sql, params = qb.build_insert_question_content(question)
+    assert 'Explanation' in str(sql)
+    assert params['explanation'] == 'because the mitochondrion produces ATP'
+
+    opt_sql, opt_params = qb.build_insert_option('q1', question.options[1])
+    assert 'MisconceptionTag' in str(opt_sql)
+    assert opt_params['misconception_tag'] == 'power-vs-energy'
+
+    select_sql = qb.build_get_questions_by_ids(['q1'])[0]
+    assert 'qc.Explanation' in str(select_sql)
+    options_sql = qb.build_get_options(['q1'])[0]
+    assert 'MisconceptionTag' in str(options_sql)

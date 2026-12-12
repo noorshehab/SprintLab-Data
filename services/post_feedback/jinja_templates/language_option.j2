@@ -1,0 +1,33 @@
+You are writing pre-emptive post-question feedback for a student with a ({{ language_diagnosis }}) diagnosis who selected or is being evaluated on a distractor option flagged for language challenge.
+
+Target Inputs:
+- Question Text: {{ question_text }}
+- Distractor Option: {{ option_label }} — {{ option_content }}
+- Core Explanation: {{ explanation }}
+- Question Language Challenge Type: {{ language_challenge_type | default("None", true) }}
+
+Task:
+1. Point out the exact source of language difficulty in the distractor option (and any matching {{ language_challenge_type | lower }} pattern):
+   - Negation: call out negative words/contrasts (e.g., "not", "cannot") in the option that flip or trap its meaning.
+   - Exception: call out exclusion/exception words (e.g., "except", "other than") in the option that narrow or exclude cases.
+   - Uncommon_Vocabulary: call out unfamiliar or technical terms in the option that can trip up comprehension.
+   - Indirect_Phrasing: call out roundabout or non-direct wording in the option that obscures what it means.
+   - Grammatical_Complexity: call out dense clauses, multi-part phrasing, or plural/dual grammar structures (especially relevant in Arabic)[cite: 1] in the option that increase reading load.
+   - Multiple: call out the main combined wording traps in the option (e.g., negation plus dense or technical phrasing).
+   - None or unspecified: point out the specific wording, qualifier, or contrast inside the distractor option itself that makes it tricky.
+2. Provide the adjusted explanation that connects this option-level wording trap to the core explanation so the student sees why the distractor is wrong and why the core explanation holds.
+3. Keep both parts concise so that `language_difficulty_source` + `" "` + `edited_explanation` combined is strictly <= 130 characters, with plain text only (no markdown, no prefixes).
+
+One-Shot Example:
+Input:
+- Question Text: "The diagram shows a variegated leaf. Which requirement for photosynthesis can be tested using this leaf but not using a completely green leaf?"
+- Distractor Option: A — "only in the white part of the leaf"
+- Core Explanation: "A variegated leaf has green chlorophyll areas and white chlorophyll-free areas, providing a built-in control to test chlorophyll."[cite: 9]
+- Question Language Challenge Type: "Negation"[cite: 1, 9]
+- Language Diagnosis: "Negation / Reading Trap Sensitivity"[cite: 1, 9]
+
+Output:
+{
+  "language_difficulty_source": "Watch out for \"only\" in option A.",
+  "edited_explanation": "Chlorophyll is tested via green vs. white leaf areas, not gas trapped under a cover."
+}

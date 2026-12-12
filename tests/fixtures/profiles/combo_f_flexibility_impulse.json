@@ -1,0 +1,117 @@
+{
+ "profile_id": "combo_f_flexibility_impulse",
+ "archetype": "Combined F - Flexibility + Impulse",
+ "description": "Average student combining: flexibility, impulsiveness; penalties stack. After a topic switch they carry the old skill's habit into the impulsive distractor (rushing only right after a switch).",
+ "source": "treatments_layout",
+ "base": "average",
+ "latent_masteries": {
+  "SKILL_ACIDS_ALKALIS_NEUTRALISATION": 0.8,
+  "SKILL_AEROBIC_VS_ANAEROBIC_WORD_EQUATIONS": 0.79,
+  "SKILL_BACTERIAL_ANAEROBIC_RESPIRATION": 0.76,
+  "SKILL_BILE_AND_PH_NEUTRALISATION": 0.86,
+  "SKILL_BOILING_POINT_INTERMOLECULAR_FORCES": 0.8,
+  "SKILL_CARBON_DIOXIDE_LIMEWATER_TEST": 0.84,
+  "SKILL_ELECTRODE_REDOX_REACTIONS": 0.79,
+  "SKILL_EXPERIMENTAL_CONTROLS": 0.73,
+  "SKILL_HUMAN_ANAEROBIC_RESPIRATION": 0.77,
+  "SKILL_NUTRITION_ASSIMILATION_DEFINITIONS": 0.74,
+  "SKILL_PETROLEUM_FRACTIONS": 0.73,
+  "SKILL_PHOTOSYNTHESIS_LIMITING_REQUIREMENTS": 0.8,
+  "SKILL_REDOX_ELECTRON_TRANSFER": 0.74,
+  "SKILL_YEAST_FERMENTATION_GAS_TEST": 0.85,
+  "u1.l1.o1.sc_density": 0.76,
+  "u1.l2.o1.sc_atomic_num": 0.82,
+  "u1.l2.o1.sc_config": 0.72,
+  "u2.l1.o1.sc_pe_ke": 0.82,
+  "u2.l2.o1.sc_conservation": 0.79,
+  "u2.l3.o1.sc_heat_transfer": 0.84,
+  "u3.l1.o1.sc_taxonomy": 0.81,
+  "u3.l2.o1.sc_adaptation": 0.83
+ },
+ "diagnoses": [
+  {
+   "type": "flexibility",
+   "severity": "moderate",
+   "target_delta": -0.15,
+   "rule": "ci",
+   "mean": -0.0705,
+   "std": 0.0322
+  },
+  {
+   "type": "impulsiveness",
+   "severity": "moderate",
+   "target_value": 0.5,
+   "rule": "threshold",
+   "threshold": 0.33
+  }
+ ],
+ "non_diagnosed_targets": {
+  "language": 0.0,
+  "working_memory": -0.05,
+  "processing_speed": 0.0,
+  "attention_span": 4.0,
+  "reasoning": -0.05,
+  "stress": 1.0
+ },
+ "behavioral_noise": {
+  "guess": 0.25,
+  "slip": 0.05
+ },
+ "content_gaps": {
+  "knowledge_absence": [],
+  "weak_prior_knowledge": [],
+  "gap_concept": []
+ },
+ "effects": {
+  "flexibility": {
+   "extra_error_unit_switch": 0.25,
+   "extra_error_lesson_switch": 0.1
+  },
+  "impulsiveness": {
+   "rush_probability": 0.75,
+   "time_multiplier": 0.4,
+   "after_switch_only": true
+  }
+ },
+ "expected": {
+  "diagnoses": [
+   "flexibility",
+   "impulsiveness"
+  ],
+  "engine_also_flags": {
+   "language": "the language_challenging questions in this set are also among the heavy, high-Bloom ones this profile misses (fires in 56% of calibration runs)",
+   "processing_speed": "time-pressure overlaps the questions this profile misses (fires in 56% of calibration runs)",
+   "attention_span": "attention_span tracks overall accuracy (mean run between errors); this profile's extra errors put it past the population mean (fires in 100% of calibration runs)",
+   "reasoning": "reasoning_level comes from Bloom level and logical steps; the questions this profile misses are mostly high-Bloom ones (fires in 75% of calibration runs)",
+   "frustration": "single-run noise: with 200 answers on 27 questions this metric's spread between runs is wider than the gap between this student and the cutoff (the cutoff is the impaired population's mean, so a student well clear of it on average still crosses it in some runs) (fires in 25% of calibration runs)"
+  },
+  "xfail": {},
+  "calibration": {
+   "seeds": 16,
+   "matches": 20,
+   "error_rate": 0.696,
+   "fired": {
+    "attention_span": 1.0,
+    "flexibility": 0.8125,
+    "frustration": 0.25,
+    "impulsiveness": 1.0,
+    "language": 0.5625,
+    "processing_speed": 0.5625,
+    "reasoning": 0.75,
+    "working_memory": 0.125
+   },
+   "mean_metrics": {
+    "language": -0.154,
+    "working_memory": -0.113,
+    "processing_speed": -0.133,
+    "flexibility": -0.238,
+    "attention": 1.469,
+    "reasoning": -0.252,
+    "frustration": -0.25,
+    "stress_ratio": 0.98,
+    "impulse_error_rate": 0.747
+   },
+   "bkt_mae": 0.701
+  }
+ }
+}

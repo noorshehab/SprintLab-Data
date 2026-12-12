@@ -2,31 +2,30 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-#features used for p_s / p_g, mirroring data_preprocess.set_probs() list with the
-#two new derived features (num_unknowns, num_operations) substituted in
+#features used for p_s / p_g, limited to fields that exist in the current
+#question-processing schema
 PROB_FEATURES = [
-    'question_length', 'num_variables', 'vocabulary_richness',
-    'num_unknowns', 'num_operations', 'solution_length',
-    'num_equations', 'num_steps',
+    'question_length', 'variables_count', 'vocabulary_richness', 'logical_steps',#bloom_tax?
 ]
 DEFAULT_P_T = 0.017  # fixed 1.7%
 
 
 def compute_probs(df, p_t=DEFAULT_P_T):
-    """Per-question BKT probabilities from the 8-feature body.
+    """Per-question BKT probabilities from the current feature set.
 
     p_s: min-max scaled collective z score * 0.1 (zeros -> 0.1)
     p_g: inverted collective z score * 0.3 (zeros -> 0.3)
     p_t: fixed 0.017
     """
-    out = df[['question_id']].copy()
+    work = df.copy()
+    out = work[['question_id']].copy()
     for feat in PROB_FEATURES:
-        if feat not in df.columns:
-            df[feat] = 0.0
+        if feat not in work.columns:
+            work[feat] = 0.0
 
     z_scores = []
     for feat in PROB_FEATURES:
-        s = pd.to_numeric(df[feat], errors='coerce')
+        s = pd.to_numeric(work[feat], errors='coerce')
         s = s.fillna(s.mean() if s.notna().any() else 0.0)
         if s.std() == 0 or pd.isna(s.std()):
             z_scores.append(s * 0.0)

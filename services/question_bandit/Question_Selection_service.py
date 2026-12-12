@@ -4,69 +4,204 @@
 #arranges the optimal set of questions according to the treatment plan
 from __future__ import annotations
 from services.log_setup import get_logger
-from services.Interfaces import Component
 from services.question_bandit.MAB import ContextualBandit
 from services.question_bandit.context import build_question_context
 import pandas as pd
 
+from services.treatment_schema import NON_QUERY_TREATMENT_ATTRIBUTES
+
 log=get_logger('Question_Selection_Service')
 
-class Question_Selection_Service(Component):
-    def __init__(self,CB:ContextualBandit,M_S=None)->None:
-        self.mediator=M_S
+class Question_Selection_Service:
+    def __init__(self,CB:ContextualBandit,data_service=None)->None:
+        self.data_service=data_service
         self.Bandit=CB
-        log.info("constructed Question_Selection_Service | bandit=%s mediator=%s",
-                 type(CB).__name__,type(M_S).__name__ if M_S else None)
+        self._load_bandit_stats()
+        log.info("constructed Question_Selection_Service | bandit=%s data=%s",
+                 type(CB).__name__,type(data_service).__name__ if data_service else None)
 
-    def _get_plan(self, student_id: str) -> dict:
-        return self.mediator.request({'type': 'get_treatment_plan', 'student_id': student_id}) or {}
+    def _load_bandit_stats(self) -> None:
+        loader = getattr(self.data_service, 'get_bandit_stats', None)
+        if not callable(loader):
+            return
+        try:
+            self.Bandit.load_stats(loader())
+        except Exception as exc:
+            log.warning("failed to load bandit statistics | error=%s", exc)
+
+    def _persist_bandit_stats(self) -> None:
+        saver = getattr(self.data_service, 'upsert_bandit_stats', None)
+        if not callable(saver):
+            return
+        try:
+            saver(self.Bandit.export_stats())
+        except Exception as exc:
+            log.warning("failed to persist bandit statistics | error=%s", exc)
+
+    def _get_treatments(self, student_id: str) -> list[dict]:
+        return self.data_service.get_treatments(student_id) or []
+
+    def _get_diagnoses(self, student_id: str) -> list[str]:
+        return self.data_service.get_diagnoses(student_id) or []
 
     def _get_priors(self, student_id: str) -> dict:
-        return self.mediator.request({'type': 'get_priors', 'student_id': student_id}) or {}
+        return self.data_service.get_priors(student_id) or {}
 
     def get_candidate_questions(self,student_id:str)->dict:
-        treatment = self._get_plan(student_id)
-        #unwrap the treatment plan for the student to get query parameters
-        parameters=self._unwrap_treatment_plan(treatment)
-        #send a query request to the match service
-        candidates=self.mediator.request({'type': 'query', 'parameters': parameters}) or {}
-        log.info("get_candidate_questions | student_id=%s conditions=%d matches=%d",
-                 student_id,len(parameters),len(candidates))
-        if not candidates:
-            log.warning("no candidate questions matched | student_id=%s conditions=%s",
-                        student_id,parameters)
+        return self._candidate_questions(
+            self._get_treatments(student_id),
+            self._get_diagnoses(student_id),
+            student_id,
+        )
+
+    def get_candidate_questions_for_profile(self, profile, treatments: list[dict]) -> dict:
+        return self._candidate_questions(
+            treatments, list(profile.diagnoses), self._profile_key(profile))
+
+    def _candidate_questions(self, treatments, diagnoses, context_id: str) -> dict:
+        """Candidates for a match.
+
+        Behavioral treatment rows (Topic 'general') apply to every question.
+        Content-gap rows carry a skill cluster as Topic and apply only to that
+        skill's questions: a gap on skill X limits which X questions are served
+        and leaves every other skill alone. (They used to be AND-ed into one
+        query, so one gap restricted the whole match to skill X and two gaps
+        on different skills matched nothing.) A match is never left empty:
+        if the constraints match nothing, they are relaxed.
+        """
+        parameters = self._unwrap_treatments(treatments, diagnoses)
+        general, by_skill = self._split_conditions(parameters)
+
+        base = self.data_service.query(general) or {}
+        candidates = {qid: q for qid, q in base.items()
+                      if not self._question_skills(q) & set(by_skill)}
+        for skill_id, conditions in by_skill.items():
+            candidates.update(self.data_service.query(general + conditions) or {})
+
+        relaxed = None
+        if not candidates and base:
+            relaxed, candidates = 'content-gap constraints', base
+        if not candidates and parameters:
+            relaxed, candidates = 'all constraints', self.data_service.query([]) or {}
+        if relaxed:
+            log.warning("no candidate questions matched; relaxed %s | context=%s conditions=%s",
+                        relaxed, context_id, parameters)
+        log.info("get_candidate_questions | context=%s conditions=%d gap_skills=%d matches=%d",
+                 context_id, len(parameters), len(by_skill), len(candidates))
         return candidates
 
-    def _unwrap_treatment_plan(self,treatment:dict)->list[dict]:
-        #format: {'general':{<diagnosis>:{param:value,'Operator':op}},
-        #         'specific':{<skill_id>:{param:value,'Operator':op}}}
-        conditions=[]
-        #general entries are behavioural/cognitive constraints, never skill clusters
-        for topic,params in treatment.get('general',{}).items():
-            if not isinstance(params,dict):
-                params={'Attribute':topic,'Threshold':params}
-            operator=params.get('Operator','<=')
-            conditions+=[{'Topic':'general','Attribute':k,'Operator':operator,'Threshold':v}
-                         for k,v in params.items() if k!='Operator']
-        #specific entries are keyed by skill id and must filter on that cluster
-        for skill_id,params in treatment.get('specific',{}).items():
-            if not isinstance(params,dict):
-                params={'Attribute':str(skill_id),'Threshold':params}
-            operator=params.get('Operator','<=')
-            conditions+=[{'Topic':str(skill_id),'Attribute':k,'Operator':operator,'Threshold':v}
-                         for k,v in params.items() if k!='Operator']
+    @staticmethod
+    def _split_conditions(parameters: list[dict]) -> tuple[list[dict], dict[str, list[dict]]]:
+        general, by_skill = [], {}
+        for condition in parameters:
+            topic = condition.get('Topic')
+            if topic is None or str(topic).lower() in ('general', 'all', 'skill_cluster_id'):
+                general.append(condition)
+            else:
+                by_skill.setdefault(str(topic), []).append(condition)
+        return general, by_skill
+
+    @staticmethod
+    def _question_skills(question) -> set[str]:
+        skills = {str(s) for s in (getattr(question, 'skill_ids', None) or [])}
+        cluster = getattr(question, 'skill_cluster_id', None)
+        if cluster:
+            skills.add(str(cluster))
+        return skills
+
+    def _unwrap_treatments(self, treatments: list[dict], diagnoses: list[str]) -> list[dict]:
+        diagnosis_set = set(diagnoses)
+        conditions = []
+        for row in treatments:
+            attribute = row.get('question_attribute')
+            #ordering-only treatments (interleave, interleave_difficult) are
+            #consumed by Match_Service, never sent to the database
+            if attribute in NON_QUERY_TREATMENT_ATTRIBUTES:
+                continue
+            builder = self._query_treatments().get(attribute)
+            if builder is None:
+                log.warning("no query treatment builder for attribute '%s'; row skipped",
+                            attribute)
+                continue
+            conditions.append(builder(row, diagnosis_set))
         return conditions
 
+    #--- per-diagnosis query treatments ---------------------------------
+    def _topic_for(self, row: dict, diagnosis_set: set) -> str:
+        diagnosis_id = str(row['diagnosis_id'])
+        return 'general' if diagnosis_id in diagnosis_set else diagnosis_id
+
+    def _query_condition(self, row: dict, diagnosis_set: set) -> dict:
+        return {
+            'Topic': self._topic_for(row, diagnosis_set),
+            'Attribute': row['question_attribute'],
+            'Operator': row.get('query_operator', '='),
+            'Threshold': row.get('value'),
+        }
+
+    def _treat_language(self, row: dict, diagnosis_set: set) -> dict:
+        return self._query_condition(row, diagnosis_set)
+
+    def _treat_working_memory(self, row: dict, diagnosis_set: set) -> dict:
+        return self._query_condition(row, diagnosis_set)
+
+    def _treat_processing_speed(self, row: dict, diagnosis_set: set) -> dict:
+        return self._query_condition(row, diagnosis_set)
+
+    def _treat_time_management(self, row: dict, diagnosis_set: set) -> dict:
+        return self._query_condition(row, diagnosis_set)
+
+    def _treat_gap_absence(self, row: dict, diagnosis_set: set) -> dict:
+        return self._query_condition(row, diagnosis_set)
+
+    def _treat_gap_concept(self, row: dict, diagnosis_set: set) -> dict:
+        return self._query_condition(row, diagnosis_set)
+
+    def _treat_difficulty(self, row: dict, diagnosis_set: set) -> dict:
+        return self._query_condition(row, diagnosis_set)
+
+    def _query_treatments(self) -> dict:
+        return {
+            'difficulty_level': self._treat_difficulty,
+            'language_level': self._treat_language,
+            'cognitive_load': self._treat_working_memory,
+            'theoretical_time': self._treat_processing_speed,
+            'time_allowed': self._treat_processing_speed,
+            'logical_steps': self._treat_processing_speed,
+            'time_pressure_flag': self._treat_time_management,
+            'bloom_taxonomy_level': self._treat_gap_absence,
+            'visual_dependency': self._treat_gap_concept,
+        }
+
     def get_optimal_set(self,student_id:str)->pd.DataFrame:
-        candidates=self.get_candidate_questions(student_id)
+        return self._rank_candidates(
+            self.get_candidate_questions(student_id),
+            self._get_priors(student_id),
+            student_id,
+        )
+
+    def get_optimal_set_for_profile(self, profile, treatments: list[dict]) -> pd.DataFrame:
+        candidates = self.get_candidate_questions_for_profile(profile, treatments)
+        return self._rank_candidates(
+            candidates,
+            dict(profile.priors),
+            self._profile_key(profile),
+        )
+
+    @staticmethod
+    def _profile_key(profile) -> str:
+        return 'group:' + ','.join(sorted(profile.player_ids))
+
+    def _rank_candidates(self, candidates: dict, priors: dict, context_id: str) -> pd.DataFrame:
         if not candidates:
             return pd.DataFrame({'q_id':[],'score':[]})
-        student_context={'id':student_id,'priors':self._get_priors(student_id)}
+        student_context={'id':context_id,'priors':priors}
         question_contexts=build_question_context(candidates.values())
         selected=self.Bandit.select(student_context,question_contexts)
-        log.info("get_optimal_set | student_id=%s scored=%d selected=%d",
-                 student_id,len(question_contexts),len(selected))
+        log.info("get_optimal_set | context=%s scored=%d selected=%d",
+                 context_id,len(question_contexts),len(selected))
         return selected
 
     def update(self,student_context:dict,question_contexts:pd.DataFrame,rewards:list)->None:
         self.Bandit.update(student_context,question_contexts,rewards)
+        self._persist_bandit_stats()

@@ -1,0 +1,25 @@
+You are writing pre-emptive post-question feedback for a student who selected or is being evaluated on a distractor option tagged with Content_Gap_Type = "Gap_Misconception".
+
+Target Inputs:
+- Question Text: {{ question_text }}
+- Distractor Option: {{ option_label }} — {{ option_content }}
+- Misconception: {{ misconception }}
+- Core Explanation: {{ explanation }}
+
+Task:
+1. State the misconception clearly so the student sees the exact wrong assumption behind the option.
+2. Adjust the core explanation so it directly addresses and corrects that misconception while explaining the scientific/conceptual truth.
+3. Keep both parts concise so that `misconception_callout` + `" "` + `edited_explanation` combined is strictly <= 130 characters, with plain text only (no markdown, no prefixes).
+
+One-Shot Example:
+Input:
+- Question Text: "A student places a mixture of yeast and glucose in a boiling tube, as shown in the diagram. They cover the mixture with a layer of oil. A delivery tube is used to bubble gas produced by the yeast through limewater. After 10 minutes, the limewater is milky. Why does the limewater go milky?"[cite: 10, 11]
+- Distractor Option: B — "The yeast produces lactic acid by anaerobic respiration."[cite: 10, 11]
+- Misconception: "Confuses human muscle anaerobic respiration (lactic acid) with yeast anaerobic fermentation (ethanol and carbon dioxide)."[cite: 11]
+- Core Explanation: "The oil layer blocks oxygen, so yeast respires anaerobically to produce carbon dioxide, which turns limewater milky."[cite: 11]
+
+Output:
+{
+  "misconception_callout": "Misconception: muscles make lactic acid, not yeast.",
+  "edited_explanation": "Yeast ferments sugar without O2 into ethanol and CO2, turning limewater milky."
+}

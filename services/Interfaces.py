@@ -3,27 +3,6 @@ from abc import ABC, abstractmethod
 from typing import Any,List,Optional
 from collections import defaultdict
 
-Request=dict[str, Any]
-
-class Mediator(ABC):
-    def request(self,request:Request)->Any:
-        pass
-
-class Component:  
-    def __init__(self, mediator: Optional[Mediator] = None) -> None:
-        self._mediator = mediator
-
-    def set_mediator(self, mediator: Mediator) -> None:
-        self._mediator = mediator
-
-    @property
-    def mediator(self) -> Mediator:
-        return self._mediator
-
-    @mediator.setter
-    def mediator(self, mediator: Mediator) -> None:
-        self._mediator = mediator
-
 class SigletonMeta(type):
 
     _instances = {}

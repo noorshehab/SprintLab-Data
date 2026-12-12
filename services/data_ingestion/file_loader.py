@@ -27,6 +27,59 @@ def _parse_float(value, default=0.0):
         return default
 
 
+def _parse_misconception_tag(record):
+    value = (
+        record.get('Misconception_Tag')
+        or record.get('misconception_tag')
+        or record.get('MisconceptionTag')
+    )
+    return str(value) if value not in (None, '') else None
+
+
+def _normalize_content_gap_type(value):
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text or text.lower() == 'none':
+        return None
+    return text
+
+
+def _parse_option_diagnostics(record):
+    diagnostics = record.get('distractor_diagnostics')
+    if not isinstance(diagnostics, dict):
+        diagnostics = {}
+
+    content_gap_type = diagnostics.get('Content_Gap_Type')
+    if content_gap_type is None:
+        content_gap_type = record.get('content_gap_type')
+
+    reading_trap = diagnostics.get('Distractor_Reading_Trap')
+    if reading_trap is None:
+        reading_trap = record.get('distractor_reading_trap', False)
+
+    impulsive = diagnostics.get('Distractor_Impulsive')
+    if impulsive is None:
+        impulsive = record.get('distractor_impulsive', False)
+
+    return {
+        'content_gap_type': _normalize_content_gap_type(content_gap_type),
+        'distractor_reading_trap': _parse_bool(reading_trap),
+        'distractor_impulsive': _parse_bool(impulsive),
+    }
+
+
+def _option_from_record(record, q_id, fallback_id):
+    return Option(
+        option_id=str(record.get('en_option_ID') or fallback_id),
+        content=str(record.get('en_Option_Content', '')),
+        is_correct=bool(record.get('Is_Correct', False)),
+        display_order=_parse_int(record.get('Display_Order', 0)),
+        misconception_tag=_parse_misconception_tag(record),
+        **_parse_option_diagnostics(record),
+    )
+
+
 def _determine_question_type(q_obj):
     """Detect question type from the question object dict.
     Returns a string key: 'mcq', 'true_false', 'ordering', 'matching', 'drag_drop', 'fill_blank'.
@@ -43,7 +96,7 @@ def _determine_question_type(q_obj):
     return mapping.get(str(q_type), 'mcq')
 
 
-def _map_matching_pairs(q_obj, options_raw):
+def _map_matching_pairs(q_obj, options_raw, q_id=''):
     """Build a single Option for MatchingPairs questions (Type 2).
     
     The JSON has LeftItems and RightArrays; we combine them into one
@@ -62,7 +115,7 @@ def _map_matching_pairs(q_obj, options_raw):
         right = right_items[i] if i < len(right_items) else ''
         combined = f"{left} - {right}"
         options.append(Option(
-            option_id=f"match_{i}",
+            option_id=f"{q_id}_match_{i}" if q_id else f"match_{i}",
             content=combined,
             is_correct=True,
             display_order=i,
@@ -70,7 +123,7 @@ def _map_matching_pairs(q_obj, options_raw):
     return options
 
 
-def _map_drag_drop(q_obj):
+def _map_drag_drop(q_obj, q_id=''):
     """Build a single Option for DragAndDrop questions (Type 5).
     
     The JSON has Answers (all possibilities) and CorrectAnswers (the right ones).
@@ -85,14 +138,14 @@ def _map_drag_drop(q_obj):
     # Optionally include wrong answers too, but per user request we just
     # store the correct list as the option content.
     return [Option(
-        option_id="drag_drop_correct",
+        option_id=f"{q_id}_drag_drop_correct" if q_id else "drag_drop_correct",
         content=content,
         is_correct=True,
         display_order=0,
     )]
 
 
-def _map_ordering(q_obj):
+def _map_ordering(q_obj, q_id=''):
     """Build Options for Ordering questions (Type 1).
     
     The JSON has Items and CorrectOrder; we create options with display_order
@@ -104,7 +157,7 @@ def _map_ordering(q_obj):
     options = []
     for i, item in enumerate(items):
         options.append(Option(
-            option_id=f"order_{i}",
+            option_id=f"{q_id}_order_{i}" if q_id else f"order_{i}",
             content=str(item),
             is_correct=(i < len(q_obj.get('CorrectOrder', []))),
             display_order=i,
@@ -112,7 +165,7 @@ def _map_ordering(q_obj):
     return options
 
 
-def _map_true_false(q_obj):
+def _map_true_false(q_obj, q_id=''):
     """Build two Options for TrueOrFalse questions (Type 6).
     
     The JSON has CorrectAnswer boolean; we create two options, one True one False,
@@ -120,12 +173,12 @@ def _map_true_false(q_obj):
     """
     correct = q_obj.get('CorrectAnswer', False)
     return [
-        Option(option_id="tf_true", content="True", is_correct=bool(correct), display_order=0),
-        Option(option_id="tf_false", content="False", is_correct=not bool(correct), display_order=1),
+        Option(option_id=f"{q_id}_tf_true" if q_id else "tf_true", content="True", is_correct=bool(correct), display_order=0),
+        Option(option_id=f"{q_id}_tf_false" if q_id else "tf_false", content="False", is_correct=not bool(correct), display_order=1),
     ]
 
 
-def _map_mcq(q_obj, options_raw):
+def _map_mcq(q_obj, options_raw, q_id=''):
     """Build Options for MCQ questions (Type 0) using the existing logic.
     Kept for backward compatibility with the G7 banking format.
     """
@@ -133,12 +186,8 @@ def _map_mcq(q_obj, options_raw):
     for opt_rec in options_raw:
         if not isinstance(opt_rec, dict):
             continue
-        options.append(Option(
-            option_id=str(opt_rec.get('en_option_ID', '')),
-            content=str(opt_rec.get('en_Option_Content', '')),
-            is_correct=bool(opt_rec.get('Is_Correct', False)),
-            display_order=_parse_int(opt_rec.get('Display_Order', 0)),
-        ))
+        options.append(_option_from_record(
+            opt_rec, q_id, f"{q_id}_opt_{len(options)}"))
     return options
 
 
@@ -163,6 +212,7 @@ def load_questions_from_json(path) -> list[Question]:
             continue
         q_obj = rec.get('question') or rec  # some formats nest under 'question'
         q_type = _determine_question_type(q_obj)
+        q_id = str(q_obj.get('en_question_ID') or q_obj.get('id') or '')
         
         # Extract common fields that may appear in either format
         cm = rec.get('curriculum_mapping') or {}
@@ -180,27 +230,25 @@ def load_questions_from_json(path) -> list[Question]:
         options = []
         # --- Branch by question type ---
         if q_type == 'matching':
-            options = _map_matching_pairs(q_obj, [])
+            options = _map_matching_pairs(q_obj, [], q_id)
         elif q_type == 'drag_drop':
-            options = _map_drag_drop(q_obj)
+            options = _map_drag_drop(q_obj, q_id)
         elif q_type == 'ordering':
-            options = _map_ordering(q_obj)
+            options = _map_ordering(q_obj, q_id)
         elif q_type == 'true_false':
-            options = _map_true_false(q_obj)
+            options = _map_true_false(q_obj, q_id)
         else:
             # MCQ and any other type: use the existing options_raw logic
-            options_raw = rec.get('options', [])
-            if isinstance(options_raw, list):
-                for opt_rec in options_raw:
-                    if not isinstance(opt_rec, dict):
-                        continue
-                    options.append(Option(
-                        option_id=str(opt_rec.get('en_option_ID', '')),
-                        content=str(opt_rec.get('en_Option_Content', '')),
-                        is_correct=bool(opt_rec.get('Is_Correct', False)),
-                        display_order=_parse_int(opt_rec.get('Display_Order', 0)),
-                    ))
+            options = _map_mcq(q_obj, rec.get('options', []), q_id)
         
+        explanation = (
+            q_obj.get('Explanation')
+            or q_obj.get('explanation')
+            or rec.get('Explanation')
+            or rec.get('explanation')
+        )
+        explanation = str(explanation) if explanation is not None else ''
+
         # Extract question diagnostics (G7 style) - try both formats
         q_diag = rec.get('question_diagnostics') or rec.get('question_diagnostics') or {}
         # Also try top-level if not nested
@@ -226,9 +274,10 @@ def load_questions_from_json(path) -> list[Question]:
         )
         
         questions.append(Question(
-            id=str(q_obj.get('en_question_ID', q_obj.get('id', ''))),
+            q_id=q_id,
             question_type=q_type,
             question_text=q_obj.get('Prompt') or q_obj.get('en_Qs_text', ''),
+            explanation=explanation,
             grade=None,
             subject=None,
             unit_id=unit_id,

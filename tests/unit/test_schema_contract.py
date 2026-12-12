@@ -16,15 +16,18 @@ from services.Data_service import Data_Service
 from services.Entities import Question
 from services.Treatment_service import Treatment_Service
 from services.question_schema import FIELD_ALIASES, resolve_attribute, is_known_attribute
+from services.treatment_schema import NON_QUERY_TREATMENT_ATTRIBUTES
+from services.treatment_bands import TREATMENT_ATTRIBUTES, TREATMENT_LEVELS
 
 
 def _all_conditions(treatment_map):
     """Flatten initial_treatment_map into (diagnosis, condition) pairs."""
     out = []
-    for diagnosis, params in treatment_map.items():
-        for attr in params:
-            if attr != 'Operator':
-                out.append((diagnosis, attr))
+    for diagnosis, rows in treatment_map.items():
+        for attr, _operator, _value in rows:
+            if attr in NON_QUERY_TREATMENT_ATTRIBUTES:
+                continue
+            out.append((diagnosis, attr))
     return out
 
 
@@ -40,6 +43,7 @@ def test_every_treatment_attribute_exists_on_question_entity():
     svc = Treatment_Service()
     q = Question(q_id='probe')
     known = {v.lower() for v in vars(q) | vars(q.attrs)}
+    known |= {name.lower() for name in dir(q.attrs) if not name.startswith('_')}
     for diagnosis, attr in _all_conditions(svc.initial_treatment_map):
         canonical = resolve_attribute(attr)
         assert canonical and canonical.lower() in known, (
@@ -52,6 +56,7 @@ def test_legacy_aliases_resolve_to_canonical_names():
     assert resolve_attribute('max_cognitive_load') == 'cognitive_load'
     assert resolve_attribute('has_image') == 'visual_dependency'
     assert resolve_attribute('bloom_types') == 'bloom_taxonomy_level'
+    assert resolve_attribute('time_pressure_score') == 'time_pressure_index'
 
 
 @pytest.fixture
@@ -66,6 +71,9 @@ def corpus_ds():
         # cognitive load spread
         dict(q_id='load1', skill_cluster_id='KC-2', cognitive_load=0.5),
         dict(q_id='load2', skill_cluster_id='KC-2', cognitive_load=2.0),
+        # normalized time pressure spread
+        dict(q_id='pace1', skill_cluster_id='KC-2', time_pressure_index=1),
+        dict(q_id='pace2', skill_cluster_id='KC-2', time_pressure_index=3),
         # visual dependency both values
         dict(q_id='vis1', skill_cluster_id='KC-3', visual_dependency=1),
         dict(q_id='vis0', skill_cluster_id='KC-3', visual_dependency=0),
@@ -84,19 +92,40 @@ def corpus_ds():
     return ds
 
 
-@pytest.mark.parametrize('diagnosis,params', list(
-    Treatment_Service().initial_treatment_map.items()),
+def _query_treatments():
+    """initial_treatment_map entries that become query conditions; the
+    ordering-only ones (interleave, interleave_difficult) are applied by
+    Match_Service and covered by test_match_ordering."""
+    return [(diagnosis, params) for diagnosis, params
+            in Treatment_Service().initial_treatment_map.items()
+            if any(attr not in NON_QUERY_TREATMENT_ATTRIBUTES for attr, _, _ in params)]
+
+
+def _banded_query_levels():
+    """The values actually served for banded diagnoses come from
+    TREATMENT_LEVELS, not initial_treatment_map."""
+    out = []
+    for diagnosis, levels in TREATMENT_LEVELS.items():
+        attr = TREATMENT_ATTRIBUTES[diagnosis]
+        if attr in NON_QUERY_TREATMENT_ATTRIBUTES:
+            continue
+        for band, value in levels.items():
+            out.append((f'{diagnosis}:{band}', [(attr, '<=', value)]))
+    return out
+
+
+@pytest.mark.parametrize('diagnosis,params', _query_treatments() + _banded_query_levels(),
     ids=lambda x: x if isinstance(x, str) else '')
 def test_every_treatment_condition_matches_at_least_one_question(diagnosis, params, corpus_ds):
     ds = corpus_ds
     conditions = []
-    operator = params.get('Operator', '<=')
     topic = 'general' if not diagnosis.startswith('Gap_') else None
-    for attr, threshold in params.items():
-        if attr == 'Operator':
+    for attr, operator, threshold in params:
+        if attr in NON_QUERY_TREATMENT_ATTRIBUTES:
             continue
         conditions.append({'Topic': topic, 'Attribute': attr,
                            'Operator': operator, 'Threshold': threshold})
+    assert conditions
 
     result = ds.query(conditions)
     assert result, (

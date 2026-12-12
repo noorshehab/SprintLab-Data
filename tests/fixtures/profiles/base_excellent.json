@@ -1,0 +1,84 @@
+{
+ "profile_id": "base_excellent",
+ "archetype": "No diagnosis - Excellent",
+ "description": "High mastery (~1.6 std above the mean), almost no gaps, no behavioral deficit.",
+ "source": "treatments_layout",
+ "base": "excellent",
+ "latent_masteries": {
+  "SKILL_ACIDS_ALKALIS_NEUTRALISATION": 0.88,
+  "SKILL_AEROBIC_VS_ANAEROBIC_WORD_EQUATIONS": 0.85,
+  "SKILL_BACTERIAL_ANAEROBIC_RESPIRATION": 0.82,
+  "SKILL_BILE_AND_PH_NEUTRALISATION": 0.85,
+  "SKILL_BOILING_POINT_INTERMOLECULAR_FORCES": 0.91,
+  "SKILL_CARBON_DIOXIDE_LIMEWATER_TEST": 0.88,
+  "SKILL_ELECTRODE_REDOX_REACTIONS": 0.86,
+  "SKILL_EXPERIMENTAL_CONTROLS": 0.91,
+  "SKILL_HUMAN_ANAEROBIC_RESPIRATION": 0.91,
+  "SKILL_NUTRITION_ASSIMILATION_DEFINITIONS": 0.94,
+  "SKILL_PETROLEUM_FRACTIONS": 0.82,
+  "SKILL_PHOTOSYNTHESIS_LIMITING_REQUIREMENTS": 0.87,
+  "SKILL_REDOX_ELECTRON_TRANSFER": 0.9,
+  "SKILL_YEAST_FERMENTATION_GAS_TEST": 0.84,
+  "u1.l1.o1.sc_density": 0.93,
+  "u1.l2.o1.sc_atomic_num": 0.9,
+  "u1.l2.o1.sc_config": 0.88,
+  "u2.l1.o1.sc_pe_ke": 0.86,
+  "u2.l2.o1.sc_conservation": 0.87,
+  "u2.l3.o1.sc_heat_transfer": 0.91,
+  "u3.l1.o1.sc_taxonomy": 0.95,
+  "u3.l2.o1.sc_adaptation": 0.85
+ },
+ "diagnoses": [],
+ "non_diagnosed_targets": {
+  "language": 0.0,
+  "working_memory": -0.05,
+  "processing_speed": 0.0,
+  "flexibility": 0.0,
+  "attention_span": 4.0,
+  "reasoning": -0.05,
+  "stress": 1.0,
+  "impulsiveness": 0.1
+ },
+ "behavioral_noise": {
+  "guess": 0.25,
+  "slip": 0.03
+ },
+ "content_gaps": {
+  "knowledge_absence": [],
+  "weak_prior_knowledge": [],
+  "gap_concept": []
+ },
+ "effects": {},
+ "expected": {
+  "diagnoses": [],
+  "engine_also_flags": {},
+  "xfail": {
+   "true_negatives": {
+    "reason": "flexibility: single-run noise: with 200 answers on 27 questions this metric's spread between runs is wider than the gap between this student and the cutoff (the cutoff is the impaired population's mean, so a student well clear of it on average still crosses it in some runs) (flexibility 25%)",
+    "strict": false
+   }
+  },
+  "calibration": {
+   "seeds": 16,
+   "matches": 20,
+   "error_rate": 0.108,
+   "fired": {
+    "flexibility": 0.25,
+    "processing_speed": 0.0625,
+    "reasoning": 0.0625
+   },
+   "mean_metrics": {
+    "language": 0.001,
+    "working_memory": 0.035,
+    "processing_speed": 0.016,
+    "flexibility": -0.005,
+    "attention": 8.602,
+    "reasoning": 0.005,
+    "frustration": -0.012,
+    "stress_ratio": 0.402,
+    "impulse_error_rate": 0.087
+   },
+   "bkt_mae": 0.142
+  }
+ }
+}

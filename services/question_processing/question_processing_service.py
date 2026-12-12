@@ -2,7 +2,6 @@ import os
 import numpy as np
 import pandas as pd
 from sklearn.metrics.pairwise import cosine_similarity
-from services.Interfaces import Component
 from services.log_setup import get_logger
 from services.question_processing.embedding_service import embedding_service
 from services.question_processing import feature_derivation
@@ -15,19 +14,17 @@ SIMILARITY_THRESHOLD = 0.757
 MAX_NEIGHBORS = 12
 
 
-class question_processing_service(Component):
+class question_processing_service:
     """Embeds skills (from their text) to build the similar-skills map, and
     derives features + BKT probabilities for questions.
     """
 
     def __init__(self, embedder=None, similarity_threshold=SIMILARITY_THRESHOLD,
-                 max_neighbors=MAX_NEIGHBORS, text_col='Question_Text', solutions_col='Correct_Answer_Content'):
-        self.mediator = None
+                 max_neighbors=MAX_NEIGHBORS, text_col='Question_Text'):
         self.embedder = embedder or embedding_service()
         self.similarity_threshold = similarity_threshold
         self.max_neighbors = max_neighbors
         self.text_col = text_col
-        self.solutions_col = solutions_col
         self.skill_embeddings = {}   # {skill_id: ndarray}
         self.similar_skills_map = {}  # {skill_id: [similar_skill_id, ...]}
 
@@ -129,20 +126,19 @@ class question_processing_service(Component):
         attrs = feature_derivation.derive_features(
             metadata_df,
             text_col=self.text_col,
-            solutions_col=self.solutions_col,
         )
         probs = prob_calcs.compute_probs(attrs.copy())
         enriched = pd.merge(attrs, probs[['question_id', 'p_s', 'p_g', 'p_t']], on='question_id', how='left')
         enriched['p_t'] = enriched['p_t'].fillna(prob_calcs.DEFAULT_P_T)
         return enriched
 
-    def register_skills(self, skills_map=None):
+    def register_skills(self, skills_map=None, data_service=None):
         """Push the similar-skills map into the data service."""
         smap = skills_map or self.similar_skills_map
+        if data_service is None:
+            raise ValueError("data_service is required to register skills")
         for sid, similar in smap.items():
-            self.mediator.request( {
-                'type': 'add_skill', 'skill_id': sid, 'similar_skills': similar,
-            })
+            data_service.add_skill(sid, similar)
         return list(smap.keys())
 
     #--------------------------------------------------------------------------

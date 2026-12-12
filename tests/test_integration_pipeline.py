@@ -24,6 +24,7 @@ def _seed_questions(ds):
             bloom_taxonomy_level=BLOOM_LEVELS[i % len(BLOOM_LEVELS)],
             cognitive_load_index=0.5 + (i % 3),
             cognitive_load=1 + (i % 4),
+            options=_options(f'q{i}'),
         )
 
 
@@ -142,3 +143,10 @@ def test_group_match_pipeline_builds_collective_profile(pipeline):
     assert all(group['questions'] for group in groups)
     assert all(group['profile'].diagnoses == ('working_memory',)
                for group in groups)
+
+
+def _options(q_id):
+    """Two answer options, one correct: the selection serves only questions
+    it can grade."""
+    return [{'option_id': f'{q_id}-A', 'content': 'A', 'is_correct': True},
+            {'option_id': f'{q_id}-B', 'content': 'B', 'is_correct': False}]

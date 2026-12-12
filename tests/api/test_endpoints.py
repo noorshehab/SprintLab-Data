@@ -30,6 +30,8 @@ SEED_QUESTIONS = [
      'explanation': ('The mitochondrion is the powerhouse of the cell.'
                      if i % 2 == 0 else
                      'Use v = u + at with the given acceleration and time.'),
+     'options': [{'option_id': f'q{i}-A', 'content': 'A', 'is_correct': True},
+                 {'option_id': f'q{i}-B', 'content': 'B', 'is_correct': False}],
      }
     for i in range(8)
 ]

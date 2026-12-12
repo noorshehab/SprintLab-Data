@@ -14,12 +14,12 @@ def data_service():
     # permissive treatment plan so QSS's query matches every seeded question
     s.upsert_treatment('general', 'difficulty_level', '>=', 0)
     # KC-2 forms a block (4 questions); KC-1 cannot (2) so it goes to the random pool
-    ds.add_question(q_id='qA', skill_cluster_id='KC-1', unit_id='U1', difficulty_level=0.9, p_g=0.1)
-    ds.add_question(q_id='qB', skill_cluster_id='KC-1', unit_id='U2', difficulty_level=0.2, p_g=0.1)
-    ds.add_question(q_id='qC', skill_cluster_id='KC-2', unit_id='U1', difficulty_level=0.5, p_g=0.1)
-    ds.add_question(q_id='qD', skill_cluster_id='KC-2', unit_id='U2', difficulty_level=0.7, p_g=0.1)
-    ds.add_question(q_id='qE', skill_cluster_id='KC-2', unit_id='U1', difficulty_level=0.4, p_g=0.1)
-    ds.add_question(q_id='qF', skill_cluster_id='KC-2', unit_id='U2', difficulty_level=0.3, p_g=0.1)
+    ds.add_question(q_id='qA', skill_cluster_id='KC-1', unit_id='U1', difficulty_level=0.9, p_g=0.1, options=_options('qA'))
+    ds.add_question(q_id='qB', skill_cluster_id='KC-1', unit_id='U2', difficulty_level=0.2, p_g=0.1, options=_options('qB'))
+    ds.add_question(q_id='qC', skill_cluster_id='KC-2', unit_id='U1', difficulty_level=0.5, p_g=0.1, options=_options('qC'))
+    ds.add_question(q_id='qD', skill_cluster_id='KC-2', unit_id='U2', difficulty_level=0.7, p_g=0.1, options=_options('qD'))
+    ds.add_question(q_id='qE', skill_cluster_id='KC-2', unit_id='U1', difficulty_level=0.4, p_g=0.1, options=_options('qE'))
+    ds.add_question(q_id='qF', skill_cluster_id='KC-2', unit_id='U2', difficulty_level=0.3, p_g=0.1, options=_options('qF'))
     return ds
 
 
@@ -152,3 +152,10 @@ def test_set_group_matches_uses_match_players_and_profile_path(data_service):
     assert len(results) == 1
     assert results[0]['profile'].player_ids == ('S1', 'S2')
     assert [item['q'].id for item in results[0]['questions']] == ['qA', 'qB']
+
+
+def _options(q_id):
+    """Two answer options, one correct: the selection serves only questions
+    it can grade."""
+    return [{'option_id': f'{q_id}-A', 'content': 'A', 'is_correct': True},
+            {'option_id': f'{q_id}-B', 'content': 'B', 'is_correct': False}]

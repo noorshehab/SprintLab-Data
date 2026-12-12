@@ -49,7 +49,7 @@ def bandit():
 def _make_question(q_id, skill_cluster_id, difficulty=0.5):
     from services.Entities import Question
     return Question(q_id=q_id, skill_cluster_id=skill_cluster_id,
-                    difficulty_level=difficulty, p_g=0.1)
+                    difficulty_level=difficulty, p_g=0.1, options=_options(q_id))
 
 
 def test_unwrap_treatments_produces_conditions():
@@ -189,3 +189,48 @@ def test_bandit_update_persists_and_reloads_stats():
     second = Question_Selection_Service(ContextualBandit(), data_service)
     key = round((1 - 0.5) * 0.5 * 0.5, 2)
     assert second.Bandit.stats_by_context[key]['count'] == 1
+
+
+def _options(q_id):
+    """Two answer options, one correct: the selection serves only questions
+    it can grade."""
+    return [{'option_id': f'{q_id}-A', 'content': 'A', 'is_correct': True},
+            {'option_id': f'{q_id}-B', 'content': 'B', 'is_correct': False}]
+
+
+#--- questions that cannot be graded are never served ------------------------
+
+def test_is_gradable():
+    from services.Entities import Question
+    gradable = Question(q_id='g', options=_options('g'))
+    no_options = Question(q_id='n')
+    no_correct = Question(q_id='w', options=[
+        {'option_id': 'w-A', 'content': 'A', 'is_correct': False},
+        {'option_id': 'w-B', 'content': 'B', 'is_correct': False}])
+    ordering = Question(q_id='o', question_type='ordering', options=[
+        {'option_id': 'o-A', 'content': 'first', 'is_correct': False, 'display_order': 1}])
+    assert Question_Selection_Service.is_gradable(gradable)
+    assert not Question_Selection_Service.is_gradable(no_options)
+    assert not Question_Selection_Service.is_gradable(no_correct)
+    assert Question_Selection_Service.is_gradable(ordering)
+
+
+def test_candidates_skip_questions_without_options():
+    """Staging served option-less placeholder questions: every answer to them
+    was stored as correct, the bandit read that as big mastery gains and
+    served them more (45-61 of 110 answers), and the diagnosis lost errors."""
+    from services.Data_service import Data_Service
+    from services.storage.memory import InMemoryRepository
+    ds = Data_Service(repository=InMemoryRepository())
+    ds.add_student('S1')
+    for i in range(6):
+        ds.add_question(q_id=f'real{i}', skill_cluster_id='KC-1', difficulty_level=0.5,
+                        p_g=0.1, options=_options(f'real{i}'))
+        ds.add_question(q_id=f'bare{i}', skill_cluster_id='KC-1', difficulty_level=0.9, p_g=0.9)
+    service = Question_Selection_Service(ContextualBandit(), ds)
+    candidates = service.get_candidate_questions('S1')
+    assert sorted(candidates) == [f'real{i}' for i in range(6)]
+    # also when a content-gap constraint matches nothing and is relaxed
+    ds.get_student('S1').upsert_treatment('KC-1', 'bloom_taxonomy_level', 'in', ['Create'])
+    assert all(qid.startswith('real') for qid in service.get_candidate_questions('S1'))
+    assert set(service.get_optimal_set('S1')['q_id']) <= {f'real{i}' for i in range(6)}

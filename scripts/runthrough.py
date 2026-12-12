@@ -112,8 +112,10 @@ class Answer:
     impulsive: bool = False
 
 
-def decide(profile: str, n: int, question: dict, rng: random.Random) -> Answer:
-    """What a student with this profile does on their n-th answer."""
+def decide(profile: str, n: int, question: dict, rng: random.Random,
+           position: int = 0, match_length: int = 10) -> Answer:
+    """What a student with this profile does on their n-th answer, the
+    position-th question (0-based) of a match of match_length."""
     load = question.get('cognitive_load') or 0
     if profile == 'average':
         return Answer(wrong=rng.random() < 0.3, seconds=rng.uniform(15, 40))
@@ -127,8 +129,11 @@ def decide(profile: str, n: int, question: dict, rng: random.Random) -> Answer:
         wrong = rng.random() < 0.45
         return Answer(wrong=wrong, impulsive=wrong, seconds=rng.uniform(3, 8))
     if profile == 'attention':
-        # loses focus every other question: error-free stretches stay short
-        return Answer(wrong=n % 2 == 1, seconds=rng.uniform(15, 40) + n * 0.1)
+        # focus fades during each match: accurate early, errors pile up over
+        # the last questions (attention is measured within each match)
+        late = position >= match_length - 3
+        return Answer(wrong=rng.random() < (0.75 if late else 0.1),
+                      seconds=rng.uniform(15, 40) + position * 1.5)
     if profile == 'working_memory':
         # struggles only on the heaviest questions (the metric compares the
         # top quartile of cognitive load against the rest)
@@ -174,9 +179,9 @@ def play_match(api: Api, run: StudentRun, rng: random.Random):
     questions = match.get('questions') or []
     if not questions:
         raise RuntimeError(f'no questions served to {run.student_id}')
-    for item in questions:
+    for position, item in enumerate(questions):
         q = item['question']
-        answer = decide(run.profile, run.answered, q, rng)
+        answer = decide(run.profile, run.answered, q, rng, position, len(questions))
         option_id = pick_option(q, answer, rng)
         body = {'studentId': run.student_id, 'questionId': q['id'],
                 'responseTimeSeconds': round(answer.seconds, 2),

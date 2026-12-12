@@ -72,20 +72,19 @@ def test_set_match_attention_span_creep(data_service):
 
 def test_update_computes_rewards_and_calls_bandit(data_service):
     match = _make_match(data_service)
-    student = data_service.get_student('S1')
-    student.update_prior('KC-1', 0.5)
-    student.add_priors_record('t1', {'KC-1': 0.5})
-    student.add_priors_record('t2', {'KC-1': 0.75})
-
     calls = []
     match.Q_S.update = lambda sc, qc, rw: calls.append((sc, qc, rw))
 
-    match.update('priors_updated', {'student_id': 'S1', 'questions': ['qA']})
+    match.update('priors_updated', {'student_id': 'S1', 'questions': ['qA'],
+                                    'priors_before': {'KC-1': 0.5},
+                                    'priors_after': {'KC-1': 0.75}})
 
     assert len(calls) == 1
     sc, qc, rw = calls[0]
     assert sc['id'] == 'S1'
-    assert rw == [0.5]  # (0.75 - 0.5) / 0.5
+    # the context is the mastery the question was chosen with (before)
+    assert sc['priors'] == {'KC-1': 0.5}
+    assert rw == [pytest.approx(0.25)]  # mastery 0.5 -> 0.75 on the question's skill
 
 
 def test_update_ignores_unknown_student(data_service):

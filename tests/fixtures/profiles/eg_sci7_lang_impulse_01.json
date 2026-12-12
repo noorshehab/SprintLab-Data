@@ -46,12 +46,12 @@
   }
  ],
  "non_diagnosed_targets": {
-  "working_memory": -0.2,
-  "processing_speed": -0.08,
-  "flexibility": -0.05,
-  "attention_span": 3.0,
-  "reasoning": -0.15,
-  "stress": 1.2
+  "working_memory": -0.05,
+  "processing_speed": 0.0,
+  "flexibility": 0.0,
+  "attention_span": 4.0,
+  "reasoning": -0.05,
+  "stress": 1.0
  },
  "behavioral_noise": {
   "guess": 0.22,
@@ -78,36 +78,39 @@
    "language"
   ],
   "engine_also_flags": {
-   "flexibility": "most consecutive questions switch unit in a 27-question, 8-unit set; the questions with impulsive distractors and the harder ones sit in the single-question units",
-   "attention_span": "attention_span tracks overall accuracy (mean run between errors); this profile's extra errors put it past the population mean",
-   "reasoning": "reasoning_level comes from Bloom level and logical steps; the questions this profile misses are mostly high-Bloom ones"
+   "attention_span": "attention_span tracks overall accuracy (mean run between errors); this profile's extra errors put it past the population mean (fires in 100% of calibration runs)",
+   "reasoning": "reasoning_level comes from Bloom level and logical steps; the questions this profile misses are mostly high-Bloom ones (fires in 88% of calibration runs)",
+   "working_memory": "single-run noise: with 200 answers on 27 questions this metric's spread between runs is wider than the gap between this student and the cutoff (the cutoff is the impaired population's mean, so a student well clear of it on average still crosses it in some runs) (fires in 31% of calibration runs)",
+   "processing_speed": "single-run noise: with 200 answers on 27 questions this metric's spread between runs is wider than the gap between this student and the cutoff (the cutoff is the impaired population's mean, so a student well clear of it on average still crosses it in some runs) (fires in 25% of calibration runs)",
+   "flexibility": "single-run noise: with 200 answers on 27 questions this metric's spread between runs is wider than the gap between this student and the cutoff (the cutoff is the impaired population's mean, so a student well clear of it on average still crosses it in some runs) (fires in 44% of calibration runs)"
   },
-  "xfail": {
-   "true_positives": "the engine measures language with language_level, a text length/complexity quartile; the doc's deficit is on language_challenging stems (negation, exception, indirect phrasing), which this set spreads over Q1-Q4 (EG7_Q15, Q17 and Q18 are Q1), so the engine's language delta stays near 0"
-  },
+  "xfail": {},
   "calibration": {
-   "seeds": 8,
+   "seeds": 16,
    "matches": 20,
-   "error_rate": 0.511,
+   "error_rate": 0.51,
    "fired": {
     "attention_span": 1.0,
-    "flexibility": 0.5,
+    "flexibility": 0.4375,
+    "frustration": 0.0625,
     "impulsiveness": 1.0,
-    "reasoning": 1.0,
-    "working_memory": 0.25
+    "language": 0.9375,
+    "processing_speed": 0.25,
+    "reasoning": 0.875,
+    "working_memory": 0.3125
    },
    "mean_metrics": {
-    "language": -0.038,
-    "working_memory": -0.158,
-    "processing_speed": NaN,
-    "flexibility": -0.025,
-    "attention": 1.962,
-    "reasoning": -0.433,
-    "frustration": -0.172,
-    "stress_ratio": 0.984,
-    "impulse_error_rate": 0.531
+    "language": -0.349,
+    "working_memory": -0.16,
+    "processing_speed": -0.091,
+    "flexibility": -0.009,
+    "attention": 1.926,
+    "reasoning": -0.392,
+    "frustration": -0.18,
+    "stress_ratio": 0.983,
+    "impulse_error_rate": 0.51
    },
-   "bkt_mae": 0.459
+   "bkt_mae": 0.463
   }
  }
 }

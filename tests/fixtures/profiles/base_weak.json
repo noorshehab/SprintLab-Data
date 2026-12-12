@@ -30,14 +30,14 @@
  },
  "diagnoses": [],
  "non_diagnosed_targets": {
-  "language": -0.13,
-  "working_memory": -0.2,
-  "processing_speed": -0.08,
-  "flexibility": -0.05,
-  "attention_span": 3.0,
-  "reasoning": -0.15,
-  "stress": 1.2,
-  "impulsiveness": 0.2
+  "language": 0.0,
+  "working_memory": -0.05,
+  "processing_speed": 0.0,
+  "flexibility": 0.0,
+  "attention_span": 4.0,
+  "reasoning": -0.05,
+  "stress": 1.0,
+  "impulsiveness": 0.1
  },
  "behavioral_noise": {
   "guess": 0.25,
@@ -74,30 +74,35 @@
   "diagnoses": [],
   "engine_also_flags": {},
   "xfail": {
-   "true_negatives": "attention_span is the mean run of questions between errors, so it fires on low accuracy alone; the doc expects a weak student with no behavioral deficit to have no diagnosis"
+   "true_negatives": {
+    "reason": "attention_span: attention_span is the mean run of questions between errors, i.e. answers / errors = 1 / error rate: it cannot see errors piling up late in a match, only overall accuracy, so a uniformly weak student (~50% errors, span ~2) is flagged; changing it needs a new metric and new thresholds (N's call)",
+    "strict": true
+   }
   },
   "calibration": {
-   "seeds": 8,
+   "seeds": 16,
    "matches": 20,
-   "error_rate": 0.518,
+   "error_rate": 0.526,
    "fired": {
     "attention_span": 1.0,
     "flexibility": 0.125,
-    "language": 0.25,
-    "reasoning": 0.25
+    "language": 0.0625,
+    "processing_speed": 0.4375,
+    "reasoning": 0.125,
+    "working_memory": 0.125
    },
    "mean_metrics": {
-    "language": -0.053,
-    "working_memory": -0.034,
-    "processing_speed": NaN,
-    "flexibility": 0.011,
-    "attention": 1.94,
-    "reasoning": -0.097,
-    "frustration": -0.165,
-    "stress_ratio": 1.021,
-    "impulse_error_rate": 0.106
+    "language": -0.036,
+    "working_memory": 0.051,
+    "processing_speed": -0.095,
+    "flexibility": 0.047,
+    "attention": 1.911,
+    "reasoning": -0.048,
+    "frustration": -0.187,
+    "stress_ratio": 1.074,
+    "impulse_error_rate": 0.096
    },
-   "bkt_mae": 0.322
+   "bkt_mae": 0.332
   }
  }
 }

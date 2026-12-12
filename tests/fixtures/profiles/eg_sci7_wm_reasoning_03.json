@@ -47,12 +47,12 @@
   }
  ],
  "non_diagnosed_targets": {
-  "language": -0.13,
-  "processing_speed": -0.08,
-  "flexibility": -0.05,
-  "attention_span": 3.0,
-  "stress": 1.2,
-  "impulsiveness": 0.2
+  "language": 0.0,
+  "processing_speed": 0.0,
+  "flexibility": 0.0,
+  "attention_span": 4.0,
+  "stress": 1.0,
+  "impulsiveness": 0.1
  },
  "behavioral_noise": {
   "guess": 0.2,
@@ -86,32 +86,36 @@
    "working_memory"
   ],
   "engine_also_flags": {
-   "language": "language_level is text length/complexity; in this set the long questions are also the heavy, high-Bloom ones",
-   "attention_span": "attention_span tracks overall accuracy (mean run between errors); this profile's extra errors put it past the population mean"
+   "language": "the language_challenging questions in this set are also among the heavy, high-Bloom ones this profile misses (fires in 100% of calibration runs)",
+   "processing_speed": "time-pressure overlaps the questions this profile misses (fires in 75% of calibration runs)",
+   "attention_span": "attention_span tracks overall accuracy (mean run between errors); this profile's extra errors put it past the population mean (fires in 100% of calibration runs)"
   },
   "xfail": {},
   "calibration": {
-   "seeds": 8,
+   "seeds": 16,
    "matches": 20,
-   "error_rate": 0.677,
+   "error_rate": 0.675,
    "fired": {
     "attention_span": 1.0,
-    "language": 0.75,
+    "flexibility": 0.125,
+    "frustration": 0.125,
+    "language": 1.0,
+    "processing_speed": 0.75,
     "reasoning": 1.0,
     "working_memory": 1.0
    },
    "mean_metrics": {
-    "language": -0.253,
-    "working_memory": -0.309,
-    "processing_speed": NaN,
-    "flexibility": 0.041,
-    "attention": 1.487,
-    "reasoning": -0.661,
+    "language": -0.29,
+    "working_memory": -0.338,
+    "processing_speed": -0.201,
+    "flexibility": 0.059,
+    "attention": 1.534,
+    "reasoning": -0.643,
     "frustration": -0.229,
-    "stress_ratio": 0.983,
-    "impulse_error_rate": 0.115
+    "stress_ratio": 0.997,
+    "impulse_error_rate": 0.124
    },
-   "bkt_mae": 0.56
+   "bkt_mae": 0.538
   }
  }
 }

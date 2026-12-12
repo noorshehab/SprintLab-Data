@@ -80,13 +80,16 @@ EFFECT_FOR = {'language': 'language', 'working_memory': 'working_memory',
               'processing_speed': 'processing_speed', 'flexibility': 'flexibility',
               'attention_span': 'attention', 'impulsiveness': 'impulsiveness',
               'stress': 'stress', 'reasoning': 'reasoning'}
-#true-negative targets: CI metrics on the healthy side of the mean (the
-#engine flags anything below mean + ~0.002, see docs/test_profiles.md),
-#threshold metrics at least 25% below the threshold
+#true-negative targets. The DiagnosticThresholds means/stds were computed on
+#the IMPAIRED population for each diagnosis (the students weakest in it), so
+#the cutoff legitimately sits at that population's mean; a healthy student
+#sits well above it: no excess error on hard wording, heavy or high-pressure
+#questions, no switch cost, long error-free runs, threshold metrics far below
+#their thresholds
 NON_DIAGNOSED = {
-    'language': -0.13, 'working_memory': -0.20, 'processing_speed': -0.08,
-    'flexibility': -0.05, 'attention_span': 3.0, 'reasoning': -0.15,
-    'stress': 1.2, 'impulsiveness': 0.20,
+    'language': 0.0, 'working_memory': -0.05, 'processing_speed': 0.0,
+    'flexibility': 0.0, 'attention_span': 4.0, 'reasoning': -0.05,
+    'stress': 1.0, 'impulsiveness': 0.10,
 }
 
 HIGHER_ORDER = 'Bloom Understand or above'
@@ -289,25 +292,21 @@ METRIC_KEY = {'language': 'language', 'working_memory': 'working_memory',
               'frustration': 'frustration', 'stress': 'stress_ratio',
               'impulsiveness': 'impulse_error_rate'}
 
-LANGUAGE_REASON = (
-    "the engine measures language with language_level, a text length/complexity "
-    "quartile; the doc's deficit is on language_challenging stems (negation, "
-    "exception, indirect phrasing), which this set spreads over Q1-Q4 (EG7_Q15, "
-    "Q17 and Q18 are Q1), so the engine's language delta stays near 0")
-PROCESSING_REASON = (
-    "processing_speed is NaN: the engine only reads time_pressure_flag, which no "
-    "question sets (and MySQL does not store); even with a flag, the CI flags "
-    "delta = err(pressure) - err(no pressure) BELOW -0.12, i.e. fewer errors "
-    "under time pressure, the opposite of the doc's slow student")
 ATTENTION_REASON = (
-    "attention_span is the mean run of questions between errors, so it fires on "
-    "low accuracy alone; the doc expects a weak student with no behavioral "
-    "deficit to have no diagnosis")
-MEAN_STUDENT_REASON = (
-    "the engine's CI cutoff sits at the population mean (+0.002: the standard "
-    "error uses n~2,900), so a student at the mean is flagged about half the "
-    "time on every CI metric; the doc's 'mean +/- 0.5 std' true-negative band "
-    "is half inside the flagged region")
+    "attention_span is the mean run of questions between errors, i.e. answers / "
+    "errors = 1 / error rate: it cannot see errors piling up late in a match, "
+    "only overall accuracy, so a uniformly weak student (~50% errors, span ~2) "
+    "is flagged; changing it needs a new metric and new thresholds (N's call)")
+NOISE_REASON = (
+    "single-run noise: with 200 answers on 27 questions this metric's spread "
+    "between runs is wider than the gap between this student and the cutoff "
+    "(the cutoff is the impaired population's mean, so a student well clear of "
+    "it on average still crosses it in some runs)")
+#rates from the calibration run: below CLEAR_FAIL a check fails reliably
+#(strict xfail); between CLEAR_FAIL and CLEAR_PASS it is marginal and may go
+#either way at the test seeds (non-strict xfail)
+CLEAR_FAIL, CLEAR_PASS = 0.5, 0.8
+COLLATERAL, MARGINAL_COLLATERAL = 0.5, 0.2
 WEAK_TP_REASON = {
     'stress': ("stacked flexibility errors raise the error rate when no stress "
                "trigger is active, which dilutes the engine's stress ratio "
@@ -325,8 +324,8 @@ ALSO_REASON = {
                        "population mean"),
     'reasoning': ("reasoning_level comes from Bloom level and logical steps; the "
                   "questions this profile misses are mostly high-Bloom ones"),
-    'language': ("language_level is text length/complexity; in this set the long "
-                 "questions are also the heavy, high-Bloom ones"),
+    'language': ("the language_challenging questions in this set are also among "
+                 "the heavy, high-Bloom ones this profile misses"),
     'frustration': ("a post-error cascade is exactly what the engine's "
                     "frustration metric measures"),
     'flexibility': ("most consecutive questions switch unit in a 27-question, "
@@ -337,13 +336,8 @@ ALSO_REASON = {
     'impulsiveness': "this profile's errors land on impulsive distractors",
     'processing_speed': "time-pressure overlaps the questions this profile misses",
 }
-KNOWN_XFAIL = {
-    ('single_language', 'true_positives'): LANGUAGE_REASON,
-    ('combo_b_language_impulse', 'true_positives'): LANGUAGE_REASON,
-    ('eg_sci7_lang_impulse_01', 'true_positives'): LANGUAGE_REASON,
-    ('single_processing_speed', 'true_positives'): PROCESSING_REASON,
-    ('combo_a_wm_ps', 'true_positives'): PROCESSING_REASON,
-}
+#checks known to fail for a reason the calibration numbers do not show
+KNOWN_XFAIL: dict[tuple[str, str], str] = {}
 
 
 def flagged(diagnosis: str, value) -> bool:
@@ -361,45 +355,58 @@ def flagged(diagnosis: str, value) -> bool:
     return value < cutoff
 
 
+def _xfail(reason: str, strict: bool) -> dict:
+    return {'reason': reason, 'strict': strict}
+
+
 def apply_expectations(p: dict, calibration: dict) -> None:
-    """Fill p['expected'] from the multi-seed calibration run."""
+    """Fill p['expected'] from the multi-seed calibration run.
+
+    xfail: {check: {'reason', 'strict'}}; strict when the calibration shows
+    the check failing reliably, non-strict when it is marginal.
+    """
     pid = p['profile_id']
     exp = p['expected']
     cal = calibration.get(pid)
     exp['xfail'] = {}
     if cal is None:
         return
+    fired = cal['fired']
     expected = set(exp['diagnoses'])
     for (kpid, check), reason in KNOWN_XFAIL.items():
         if kpid == pid:
-            exp['xfail'][check] = reason
-    weak = [d for d in expected if cal['fired'].get(d, 0) < 0.75
-            and not (d in ('language', 'processing_speed')
-                     and 'true_positives' in exp['xfail'])]
+            exp['xfail'][check] = _xfail(reason, True)
+    weak = sorted(d for d in expected if fired.get(d, 0) < CLEAR_PASS)
     if weak and 'true_positives' not in exp['xfail']:
-        exp['xfail']['true_positives'] = '; '.join(
-            f"{d} fires in {cal['fired'].get(d, 0):.0%} of calibration runs: "
-            f"{WEAK_TP_REASON.get(d, 'effect too weak on this set')}" for d in sorted(weak))
-    also = {}
+        exp['xfail']['true_positives'] = _xfail('; '.join(
+            f"{d} fires in {fired.get(d, 0):.0%} of calibration runs: "
+            f"{WEAK_TP_REASON.get(d, 'effect too weak on this set')}" for d in weak),
+            strict=any(fired.get(d, 0) < CLEAR_FAIL for d in weak))
+    also, marginal = {}, {}
     for d, key in METRIC_KEY.items():
         if d in expected:
             continue
-        #collateral: flagged on average, or in 3+ of the 8 calibration runs
-        if flagged(d, cal['metrics'].get(key)) or cal['fired'].get(d, 0) >= 0.375:
-            also[d] = ALSO_REASON[d]
-    if not expected:
-        # the doc expects no diagnosis at all: collateral is a failure
-        if also:
-            exp['xfail']['true_negatives'] = ATTENTION_REASON if set(also) == {
-                'attention_span'} else MEAN_STUDENT_REASON + ' (here: ' + ', '.join(
-                    sorted(also)) + ')'
-        exp['engine_also_flags'] = {}
+        rate = fired.get(d, 0)
+        if flagged(d, cal['metrics'].get(key)) or rate >= COLLATERAL:
+            also[d] = f"{ALSO_REASON[d]} (fires in {rate:.0%} of calibration runs)"
+        elif rate >= MARGINAL_COLLATERAL:
+            marginal[d] = f"{NOISE_REASON} (fires in {rate:.0%} of calibration runs)"
+    if expected:
+        exp['engine_also_flags'] = {**also, **marginal}
     else:
-        exp['engine_also_flags'] = also
+        # the doc expects no diagnosis at all: collateral is a failure
+        exp['engine_also_flags'] = {}
+        if also:
+            reasons = '; '.join(f'{d}: ' + (ATTENTION_REASON if d == 'attention_span'
+                                            else also[d]) for d in sorted(also))
+            exp['xfail']['true_negatives'] = _xfail(reasons, True)
+        elif marginal:
+            exp['xfail']['true_negatives'] = _xfail(
+                ', '.join(sorted(marginal)) + ': ' + NOISE_REASON + ' (' + ', '.join(
+                    f'{d} {fired[d]:.0%}' for d in sorted(marginal)) + ')', False)
     exp['calibration'] = {'seeds': cal['seeds'], 'matches': cal['matches'],
                           'error_rate': cal['error_rate'], 'fired': cal['fired'],
                           'mean_metrics': cal['metrics'], 'bkt_mae': cal['bkt_mae']}
-
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)

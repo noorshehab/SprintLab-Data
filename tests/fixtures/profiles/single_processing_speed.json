@@ -39,13 +39,13 @@
   }
  ],
  "non_diagnosed_targets": {
-  "language": -0.13,
-  "working_memory": -0.2,
-  "flexibility": -0.05,
-  "attention_span": 3.0,
-  "reasoning": -0.15,
-  "stress": 1.2,
-  "impulsiveness": 0.2
+  "language": 0.0,
+  "working_memory": -0.05,
+  "flexibility": 0.0,
+  "attention_span": 4.0,
+  "reasoning": -0.05,
+  "stress": 1.0,
+  "impulsiveness": 0.1
  },
  "behavioral_noise": {
   "guess": 0.25,
@@ -68,34 +68,32 @@
    "processing_speed"
   ],
   "engine_also_flags": {
-   "language": "language_level is text length/complexity; in this set the long questions are also the heavy, high-Bloom ones",
-   "reasoning": "reasoning_level comes from Bloom level and logical steps; the questions this profile misses are mostly high-Bloom ones"
+   "reasoning": "reasoning_level comes from Bloom level and logical steps; the questions this profile misses are mostly high-Bloom ones (fires in 62% of calibration runs)"
   },
-  "xfail": {
-   "true_positives": "processing_speed is NaN: the engine only reads time_pressure_flag, which no question sets (and MySQL does not store); even with a flag, the CI flags delta = err(pressure) - err(no pressure) BELOW -0.12, i.e. fewer errors under time pressure, the opposite of the doc's slow student"
-  },
+  "xfail": {},
   "calibration": {
-   "seeds": 8,
+   "seeds": 16,
    "matches": 20,
-   "error_rate": 0.287,
+   "error_rate": 0.29,
    "fired": {
-    "flexibility": 0.25,
-    "language": 0.375,
-    "reasoning": 0.75,
-    "working_memory": 0.125
+    "attention_span": 0.0625,
+    "flexibility": 0.125,
+    "processing_speed": 1.0,
+    "reasoning": 0.625,
+    "working_memory": 0.1875
    },
    "mean_metrics": {
-    "language": -0.116,
-    "working_memory": -0.018,
-    "processing_speed": NaN,
-    "flexibility": -0.009,
-    "attention": 3.487,
-    "reasoning": -0.246,
-    "frustration": -0.081,
-    "stress_ratio": 0.988,
-    "impulse_error_rate": 0.131
+    "language": -0.034,
+    "working_memory": -0.011,
+    "processing_speed": -0.275,
+    "flexibility": 0.043,
+    "attention": 3.413,
+    "reasoning": -0.235,
+    "frustration": -0.102,
+    "stress_ratio": 1.024,
+    "impulse_error_rate": 0.146
    },
-   "bkt_mae": 0.27
+   "bkt_mae": 0.277
   }
  }
 }

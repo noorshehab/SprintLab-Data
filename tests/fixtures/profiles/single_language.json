@@ -39,13 +39,13 @@
   }
  ],
  "non_diagnosed_targets": {
-  "working_memory": -0.2,
-  "processing_speed": -0.08,
-  "flexibility": -0.05,
-  "attention_span": 3.0,
-  "reasoning": -0.15,
-  "stress": 1.2,
-  "impulsiveness": 0.2
+  "working_memory": -0.05,
+  "processing_speed": 0.0,
+  "flexibility": 0.0,
+  "attention_span": 4.0,
+  "reasoning": -0.05,
+  "stress": 1.0,
+  "impulsiveness": 0.1
  },
  "behavioral_noise": {
   "guess": 0.25,
@@ -67,32 +67,34 @@
    "language"
   ],
   "engine_also_flags": {
-   "reasoning": "reasoning_level comes from Bloom level and logical steps; the questions this profile misses are mostly high-Bloom ones"
+   "reasoning": "reasoning_level comes from Bloom level and logical steps; the questions this profile misses are mostly high-Bloom ones (fires in 75% of calibration runs)",
+   "processing_speed": "single-run noise: with 200 answers on 27 questions this metric's spread between runs is wider than the gap between this student and the cutoff (the cutoff is the impaired population's mean, so a student well clear of it on average still crosses it in some runs) (fires in 31% of calibration runs)"
   },
-  "xfail": {
-   "true_positives": "the engine measures language with language_level, a text length/complexity quartile; the doc's deficit is on language_challenging stems (negation, exception, indirect phrasing), which this set spreads over Q1-Q4 (EG7_Q15, Q17 and Q18 are Q1), so the engine's language delta stays near 0"
-  },
+  "xfail": {},
   "calibration": {
-   "seeds": 8,
+   "seeds": 16,
    "matches": 20,
-   "error_rate": 0.294,
+   "error_rate": 0.302,
    "fired": {
-    "flexibility": 0.25,
-    "reasoning": 0.625,
+    "attention_span": 0.0625,
+    "flexibility": 0.125,
+    "language": 0.9375,
+    "processing_speed": 0.3125,
+    "reasoning": 0.75,
     "working_memory": 0.125
    },
    "mean_metrics": {
-    "language": 0.025,
-    "working_memory": -0.097,
-    "processing_speed": NaN,
-    "flexibility": 0.01,
-    "attention": 3.399,
-    "reasoning": -0.245,
-    "frustration": -0.094,
-    "stress_ratio": 1.15,
-    "impulse_error_rate": 0.118
+    "language": -0.347,
+    "working_memory": -0.075,
+    "processing_speed": -0.072,
+    "flexibility": 0.07,
+    "attention": 3.275,
+    "reasoning": -0.289,
+    "frustration": -0.086,
+    "stress_ratio": 1.074,
+    "impulse_error_rate": 0.131
    },
-   "bkt_mae": 0.265
+   "bkt_mae": 0.278
   }
  }
 }

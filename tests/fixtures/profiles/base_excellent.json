@@ -30,14 +30,14 @@
  },
  "diagnoses": [],
  "non_diagnosed_targets": {
-  "language": -0.13,
-  "working_memory": -0.2,
-  "processing_speed": -0.08,
-  "flexibility": -0.05,
-  "attention_span": 3.0,
-  "reasoning": -0.15,
-  "stress": 1.2,
-  "impulsiveness": 0.2
+  "language": 0.0,
+  "working_memory": -0.05,
+  "processing_speed": 0.0,
+  "flexibility": 0.0,
+  "attention_span": 4.0,
+  "reasoning": -0.05,
+  "stress": 1.0,
+  "impulsiveness": 0.1
  },
  "behavioral_noise": {
   "guess": 0.25,
@@ -52,26 +52,33 @@
  "expected": {
   "diagnoses": [],
   "engine_also_flags": {},
-  "xfail": {},
+  "xfail": {
+   "true_negatives": {
+    "reason": "flexibility: single-run noise: with 200 answers on 27 questions this metric's spread between runs is wider than the gap between this student and the cutoff (the cutoff is the impaired population's mean, so a student well clear of it on average still crosses it in some runs) (flexibility 25%)",
+    "strict": false
+   }
+  },
   "calibration": {
-   "seeds": 8,
+   "seeds": 16,
    "matches": 20,
-   "error_rate": 0.114,
+   "error_rate": 0.108,
    "fired": {
-    "flexibility": 0.125
+    "flexibility": 0.25,
+    "processing_speed": 0.0625,
+    "reasoning": 0.0625
    },
    "mean_metrics": {
-    "language": -0.053,
-    "working_memory": 0.007,
-    "processing_speed": NaN,
-    "flexibility": -0.011,
-    "attention": 8.581,
-    "reasoning": 0.02,
-    "frustration": -0.021,
-    "stress_ratio": 0.634,
-    "impulse_error_rate": 0.162
+    "language": 0.001,
+    "working_memory": 0.035,
+    "processing_speed": 0.016,
+    "flexibility": -0.005,
+    "attention": 8.602,
+    "reasoning": 0.005,
+    "frustration": -0.012,
+    "stress_ratio": 0.402,
+    "impulse_error_rate": 0.087
    },
-   "bkt_mae": 0.154
+   "bkt_mae": 0.142
   }
  }
 }

@@ -38,13 +38,13 @@
   }
  ],
  "non_diagnosed_targets": {
-  "language": -0.13,
-  "working_memory": -0.2,
-  "processing_speed": -0.08,
-  "flexibility": -0.05,
-  "attention_span": 3.0,
-  "reasoning": -0.15,
-  "stress": 1.2
+  "language": 0.0,
+  "working_memory": -0.05,
+  "processing_speed": 0.0,
+  "flexibility": 0.0,
+  "attention_span": 4.0,
+  "reasoning": -0.05,
+  "stress": 1.0
  },
  "behavioral_noise": {
   "guess": 0.25,
@@ -66,33 +66,38 @@
    "impulsiveness"
   ],
   "engine_also_flags": {
-   "attention_span": "attention_span tracks overall accuracy (mean run between errors); this profile's extra errors put it past the population mean",
-   "reasoning": "reasoning_level comes from Bloom level and logical steps; the questions this profile misses are mostly high-Bloom ones"
+   "reasoning": "reasoning_level comes from Bloom level and logical steps; the questions this profile misses are mostly high-Bloom ones (fires in 50% of calibration runs)",
+   "language": "single-run noise: with 200 answers on 27 questions this metric's spread between runs is wider than the gap between this student and the cutoff (the cutoff is the impaired population's mean, so a student well clear of it on average still crosses it in some runs) (fires in 31% of calibration runs)",
+   "processing_speed": "single-run noise: with 200 answers on 27 questions this metric's spread between runs is wider than the gap between this student and the cutoff (the cutoff is the impaired population's mean, so a student well clear of it on average still crosses it in some runs) (fires in 31% of calibration runs)",
+   "flexibility": "single-run noise: with 200 answers on 27 questions this metric's spread between runs is wider than the gap between this student and the cutoff (the cutoff is the impaired population's mean, so a student well clear of it on average still crosses it in some runs) (fires in 31% of calibration runs)",
+   "attention_span": "single-run noise: with 200 answers on 27 questions this metric's spread between runs is wider than the gap between this student and the cutoff (the cutoff is the impaired population's mean, so a student well clear of it on average still crosses it in some runs) (fires in 44% of calibration runs)"
   },
   "xfail": {},
   "calibration": {
-   "seeds": 8,
+   "seeds": 16,
    "matches": 20,
-   "error_rate": 0.378,
+   "error_rate": 0.361,
    "fired": {
-    "attention_span": 0.375,
-    "flexibility": 0.25,
+    "attention_span": 0.4375,
+    "flexibility": 0.3125,
     "impulsiveness": 1.0,
-    "language": 0.125,
-    "reasoning": 0.5
+    "language": 0.3125,
+    "processing_speed": 0.3125,
+    "reasoning": 0.5,
+    "working_memory": 0.1875
    },
    "mean_metrics": {
-    "language": -0.116,
-    "working_memory": -0.123,
-    "processing_speed": NaN,
-    "flexibility": -0.007,
-    "attention": 2.663,
-    "reasoning": -0.195,
-    "frustration": -0.12,
-    "stress_ratio": 1.105,
-    "impulse_error_rate": 0.638
+    "language": -0.084,
+    "working_memory": -0.087,
+    "processing_speed": -0.075,
+    "flexibility": 0.005,
+    "attention": 2.789,
+    "reasoning": -0.181,
+    "frustration": -0.121,
+    "stress_ratio": 1.083,
+    "impulse_error_rate": 0.655
    },
-   "bkt_mae": 0.375
+   "bkt_mae": 0.354
   }
  }
 }

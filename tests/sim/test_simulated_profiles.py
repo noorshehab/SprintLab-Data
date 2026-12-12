@@ -1,13 +1,12 @@
 """Every Treatments Layout profile, simulated through the real services.
 
 Each profile in tests/fixtures/profiles plays 20 matches (200 answers) on
-the preliminary question set (tests/fixtures/questions), three times with
+the preliminary question set (tests/fixtures/questions), five times with
 different seeds, through the code behind POST /matches/{id}/complete. The
 assertions use the engine's LATEST diagnosis run over the full history:
 
-  true positives   each expected diagnosis fires in at least 2 of 3 runs
-  true negatives   every other diagnosis the engine has stays on the healthy
-                   side of its cutoff, on average over the 3 runs - except
+  true positives   each expected diagnosis fires in most of the 5 runs
+  true negatives   no other diagnosis fires in most of the 5 runs - except
                    the ones the profile lists in expected.engine_also_flags,
                    each with the reason the engine cannot separate it
   treatments       each banded diagnosis gets the treatment level its
@@ -36,7 +35,8 @@ from scripts.simulate.play import load_profiles, load_question_set
 from services.behavioral_diagnosis.behavioral_diagnosis import DEFAULT_PARAMETERS
 from services.treatment_bands import BANDED_DIAGNOSES, band_for, treatment_value
 
-SEEDS = (0, 1, 2)
+SEEDS = (0, 1, 2, 3, 4)
+MAJORITY = len(SEEDS) // 2 + 1
 MATCHES = 20
 BKT_MEAN_TOLERANCE = 0.25
 BKT_SKILL_TOLERANCE = 0.20
@@ -59,8 +59,9 @@ def runs():
 def _params(check):
     out = []
     for pid, p in sorted(PROFILES.items()):
-        reason = (p['expected'].get('xfail') or {}).get(check)
-        marks = [pytest.mark.xfail(reason=reason, strict=True)] if reason else []
+        known = (p['expected'].get('xfail') or {}).get(check)
+        marks = [pytest.mark.xfail(reason=known['reason'], strict=known['strict'])
+                 ] if known else []
         out.append(pytest.param(pid, id=pid, marks=marks))
     return out
 
@@ -80,7 +81,7 @@ def test_question_set_and_profiles_line_up():
 def test_true_positives(runs, pid):
     expected = PROFILES[pid]['expected']['diagnoses']
     fired = Counter(d for r in runs[pid] for d in r['diagnoses'])
-    missing = {d: f'{fired[d]}/{len(SEEDS)}' for d in expected if fired[d] < 2}
+    missing = {d: f'{fired[d]}/{len(SEEDS)}' for d in expected if fired[d] < MAJORITY}
     assert not missing, f'expected diagnoses not found in most runs: {missing}'
 
 
@@ -88,14 +89,9 @@ def test_true_positives(runs, pid):
 def test_true_negatives(runs, pid):
     exp = PROFILES[pid]['expected']
     allowed = set(exp['diagnoses']) | set(exp['engine_also_flags'])
-    wrong = {}
-    for diagnosis, key in METRIC_KEY.items():
-        if diagnosis in allowed:
-            continue
-        values = [r['deltas'].get(key) for r in runs[pid]]
-        values = [v for v in values if v is not None and v == v]
-        if values and flagged(diagnosis, statistics.mean(values)):
-            wrong[diagnosis] = round(statistics.mean(values), 3)
+    fired = Counter(d for r in runs[pid] for d in r['diagnoses'])
+    wrong = {d: f'{n}/{len(SEEDS)}' for d, n in fired.items()
+             if d not in allowed and n >= MAJORITY}
     assert not wrong, f'engine flags diagnoses this profile does not have: {wrong}'
 
 

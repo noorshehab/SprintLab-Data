@@ -47,12 +47,12 @@
   }
  ],
  "non_diagnosed_targets": {
-  "language": -0.13,
-  "flexibility": -0.05,
-  "attention_span": 3.0,
-  "reasoning": -0.15,
-  "stress": 1.2,
-  "impulsiveness": 0.2
+  "language": 0.0,
+  "flexibility": 0.0,
+  "attention_span": 4.0,
+  "reasoning": -0.05,
+  "stress": 1.0,
+  "impulsiveness": 0.1
  },
  "behavioral_noise": {
   "guess": 0.25,
@@ -80,35 +80,41 @@
    "working_memory"
   ],
   "engine_also_flags": {
-   "language": "language_level is text length/complexity; in this set the long questions are also the heavy, high-Bloom ones",
-   "attention_span": "attention_span tracks overall accuracy (mean run between errors); this profile's extra errors put it past the population mean",
-   "reasoning": "reasoning_level comes from Bloom level and logical steps; the questions this profile misses are mostly high-Bloom ones"
+   "language": "the language_challenging questions in this set are also among the heavy, high-Bloom ones this profile misses (fires in 56% of calibration runs)",
+   "attention_span": "attention_span tracks overall accuracy (mean run between errors); this profile's extra errors put it past the population mean (fires in 100% of calibration runs)",
+   "reasoning": "reasoning_level comes from Bloom level and logical steps; the questions this profile misses are mostly high-Bloom ones (fires in 100% of calibration runs)"
   },
   "xfail": {
-   "true_positives": "processing_speed is NaN: the engine only reads time_pressure_flag, which no question sets (and MySQL does not store); even with a flag, the CI flags delta = err(pressure) - err(no pressure) BELOW -0.12, i.e. fewer errors under time pressure, the opposite of the doc's slow student"
+   "true_positives": {
+    "reason": "working_memory fires in 44% of calibration runs: the engine's high-load group is the top quartile of the derived cognitive_load_index, which disagrees with the tagged CLI on several items, and the other penalties also land on the low-load group",
+    "strict": true
+   }
   },
   "calibration": {
-   "seeds": 8,
+   "seeds": 16,
    "matches": 20,
-   "error_rate": 0.449,
+   "error_rate": 0.452,
    "fired": {
     "attention_span": 1.0,
-    "language": 0.625,
+    "flexibility": 0.1875,
+    "frustration": 0.0625,
+    "language": 0.5625,
+    "processing_speed": 0.9375,
     "reasoning": 1.0,
-    "working_memory": 0.25
+    "working_memory": 0.4375
    },
    "mean_metrics": {
-    "language": -0.187,
-    "working_memory": -0.175,
-    "processing_speed": NaN,
-    "flexibility": 0.023,
-    "attention": 2.212,
-    "reasoning": -0.518,
-    "frustration": -0.145,
-    "stress_ratio": 0.963,
-    "impulse_error_rate": 0.13
+    "language": -0.181,
+    "working_memory": -0.21,
+    "processing_speed": -0.313,
+    "flexibility": 0.039,
+    "attention": 2.263,
+    "reasoning": -0.516,
+    "frustration": -0.153,
+    "stress_ratio": 0.942,
+    "impulse_error_rate": 0.122
    },
-   "bkt_mae": 0.416
+   "bkt_mae": 0.411
   }
  }
 }

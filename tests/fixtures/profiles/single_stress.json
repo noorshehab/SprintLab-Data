@@ -38,13 +38,13 @@
   }
  ],
  "non_diagnosed_targets": {
-  "language": -0.13,
-  "working_memory": -0.2,
-  "processing_speed": -0.08,
-  "flexibility": -0.05,
-  "attention_span": 3.0,
-  "reasoning": -0.15,
-  "impulsiveness": 0.2
+  "language": 0.0,
+  "working_memory": -0.05,
+  "processing_speed": 0.0,
+  "flexibility": 0.0,
+  "attention_span": 4.0,
+  "reasoning": -0.05,
+  "impulsiveness": 0.1
  },
  "behavioral_noise": {
   "guess": 0.25,
@@ -66,32 +66,35 @@
    "stress"
   ],
   "engine_also_flags": {
-   "frustration": "a post-error cascade is exactly what the engine's frustration metric measures"
+   "frustration": "a post-error cascade is exactly what the engine's frustration metric measures (fires in 50% of calibration runs)",
+   "flexibility": "single-run noise: with 200 answers on 27 questions this metric's spread between runs is wider than the gap between this student and the cutoff (the cutoff is the impaired population's mean, so a student well clear of it on average still crosses it in some runs) (fires in 25% of calibration runs)"
   },
   "xfail": {},
   "calibration": {
-   "seeds": 8,
+   "seeds": 16,
    "matches": 20,
-   "error_rate": 0.323,
+   "error_rate": 0.327,
    "fired": {
-    "flexibility": 0.125,
-    "frustration": 0.625,
-    "language": 0.25,
+    "attention_span": 0.1875,
+    "flexibility": 0.25,
+    "frustration": 0.5,
+    "processing_speed": 0.0625,
     "reasoning": 0.125,
-    "stress": 1.0
+    "stress": 0.875,
+    "working_memory": 0.0625
    },
    "mean_metrics": {
-    "language": -0.153,
-    "working_memory": -0.038,
-    "processing_speed": NaN,
-    "flexibility": 0.023,
-    "attention": 3.078,
-    "reasoning": 0.004,
-    "frustration": -0.293,
-    "stress_ratio": 2.906,
-    "impulse_error_rate": 0.104
+    "language": 0.034,
+    "working_memory": -0.051,
+    "processing_speed": 0.037,
+    "flexibility": 0.017,
+    "attention": 3.035,
+    "reasoning": -0.043,
+    "frustration": -0.322,
+    "stress_ratio": 3.074,
+    "impulse_error_rate": 0.114
    },
-   "bkt_mae": 0.337
+   "bkt_mae": 0.343
   }
  }
 }

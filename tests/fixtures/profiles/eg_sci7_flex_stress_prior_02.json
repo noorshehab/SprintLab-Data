@@ -46,12 +46,12 @@
   }
  ],
  "non_diagnosed_targets": {
-  "language": -0.13,
-  "working_memory": -0.2,
-  "processing_speed": -0.08,
-  "attention_span": 3.0,
-  "reasoning": -0.15,
-  "impulsiveness": 0.2
+  "language": 0.0,
+  "working_memory": -0.05,
+  "processing_speed": 0.0,
+  "attention_span": 4.0,
+  "reasoning": -0.05,
+  "impulsiveness": 0.1
  },
  "behavioral_noise": {
   "guess": 0.25,
@@ -82,36 +82,40 @@
    "stress"
   ],
   "engine_also_flags": {
-   "language": "language_level is text length/complexity; in this set the long questions are also the heavy, high-Bloom ones",
-   "attention_span": "attention_span tracks overall accuracy (mean run between errors); this profile's extra errors put it past the population mean",
-   "frustration": "a post-error cascade is exactly what the engine's frustration metric measures"
+   "attention_span": "attention_span tracks overall accuracy (mean run between errors); this profile's extra errors put it past the population mean (fires in 100% of calibration runs)",
+   "frustration": "a post-error cascade is exactly what the engine's frustration metric measures (fires in 94% of calibration runs)"
   },
   "xfail": {
-   "true_positives": "flexibility fires in 62% of calibration runs: stacked stress cascades also hit same-unit questions, which shrinks the switch-vs-stay difference; stress fires in 0% of calibration runs: stacked flexibility errors raise the error rate when no stress trigger is active, which dilutes the engine's stress ratio (errors with trigger / errors without)"
+   "true_positives": {
+    "reason": "flexibility fires in 62% of calibration runs: stacked stress cascades also hit same-unit questions, which shrinks the switch-vs-stay difference; stress fires in 12% of calibration runs: stacked flexibility errors raise the error rate when no stress trigger is active, which dilutes the engine's stress ratio (errors with trigger / errors without)",
+    "strict": true
+   }
   },
   "calibration": {
-   "seeds": 8,
+   "seeds": 16,
    "matches": 20,
-   "error_rate": 0.701,
+   "error_rate": 0.706,
    "fired": {
     "attention_span": 1.0,
     "flexibility": 0.625,
-    "frustration": 1.0,
-    "language": 0.5,
-    "reasoning": 0.125
+    "frustration": 0.9375,
+    "processing_speed": 0.0625,
+    "reasoning": 0.0625,
+    "stress": 0.125,
+    "working_memory": 0.1875
    },
    "mean_metrics": {
-    "language": -0.146,
+    "language": -0.019,
     "working_memory": -0.062,
-    "processing_speed": NaN,
-    "flexibility": -0.095,
-    "attention": 1.433,
-    "reasoning": -0.128,
-    "frustration": -0.424,
-    "stress_ratio": 1.591,
-    "impulse_error_rate": 0.126
+    "processing_speed": -0.002,
+    "flexibility": -0.143,
+    "attention": 1.438,
+    "reasoning": -0.066,
+    "frustration": -0.448,
+    "stress_ratio": 1.662,
+    "impulse_error_rate": 0.118
    },
-   "bkt_mae": 0.56
+   "bkt_mae": 0.571
   }
  }
 }

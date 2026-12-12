@@ -30,14 +30,14 @@
  },
  "diagnoses": [],
  "non_diagnosed_targets": {
-  "language": -0.13,
-  "working_memory": -0.2,
-  "processing_speed": -0.08,
-  "flexibility": -0.05,
-  "attention_span": 3.0,
-  "reasoning": -0.15,
-  "stress": 1.2,
-  "impulsiveness": 0.2
+  "language": 0.0,
+  "working_memory": -0.05,
+  "processing_speed": 0.0,
+  "flexibility": 0.0,
+  "attention_span": 4.0,
+  "reasoning": -0.05,
+  "stress": 1.0,
+  "impulsiveness": 0.1
  },
  "behavioral_noise": {
   "guess": 0.25,
@@ -60,31 +60,35 @@
   "diagnoses": [],
   "engine_also_flags": {},
   "xfail": {
-   "true_negatives": "the engine's CI cutoff sits at the population mean (+0.002: the standard error uses n~2,900), so a student at the mean is flagged about half the time on every CI metric; the doc's 'mean +/- 0.5 std' true-negative band is half inside the flagged region (here: working_memory)"
+   "true_negatives": {
+    "reason": "attention_span, working_memory: single-run noise: with 200 answers on 27 questions this metric's spread between runs is wider than the gap between this student and the cutoff (the cutoff is the impaired population's mean, so a student well clear of it on average still crosses it in some runs) (attention_span 25%, working_memory 31%)",
+    "strict": false
+   }
   },
   "calibration": {
-   "seeds": 8,
+   "seeds": 16,
    "matches": 20,
-   "error_rate": 0.331,
+   "error_rate": 0.326,
    "fired": {
-    "attention_span": 0.125,
-    "flexibility": 0.25,
-    "language": 0.25,
-    "reasoning": 0.25,
-    "working_memory": 0.375
+    "attention_span": 0.25,
+    "flexibility": 0.1875,
+    "language": 0.0625,
+    "processing_speed": 0.125,
+    "reasoning": 0.1875,
+    "working_memory": 0.3125
    },
    "mean_metrics": {
-    "language": -0.133,
-    "working_memory": -0.202,
-    "processing_speed": NaN,
-    "flexibility": 0.01,
-    "attention": 3.034,
-    "reasoning": -0.132,
-    "frustration": -0.109,
-    "stress_ratio": 1.079,
-    "impulse_error_rate": 0.116
+    "language": -0.003,
+    "working_memory": -0.164,
+    "processing_speed": -0.015,
+    "flexibility": 0.039,
+    "attention": 3.006,
+    "reasoning": -0.142,
+    "frustration": -0.102,
+    "stress_ratio": 0.908,
+    "impulse_error_rate": 0.118
    },
-   "bkt_mae": 0.337
+   "bkt_mae": 0.332
   }
  }
 }

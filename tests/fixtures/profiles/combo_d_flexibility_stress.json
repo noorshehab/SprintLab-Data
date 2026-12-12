@@ -46,12 +46,12 @@
   }
  ],
  "non_diagnosed_targets": {
-  "language": -0.13,
-  "working_memory": -0.2,
-  "processing_speed": -0.08,
-  "attention_span": 3.0,
-  "reasoning": -0.15,
-  "impulsiveness": 0.2
+  "language": 0.0,
+  "working_memory": -0.05,
+  "processing_speed": 0.0,
+  "attention_span": 4.0,
+  "reasoning": -0.05,
+  "impulsiveness": 0.1
  },
  "behavioral_noise": {
   "guess": 0.25,
@@ -78,36 +78,39 @@
    "stress"
   ],
   "engine_also_flags": {
-   "attention_span": "attention_span tracks overall accuracy (mean run between errors); this profile's extra errors put it past the population mean",
-   "frustration": "a post-error cascade is exactly what the engine's frustration metric measures"
+   "attention_span": "attention_span tracks overall accuracy (mean run between errors); this profile's extra errors put it past the population mean (fires in 100% of calibration runs)",
+   "frustration": "a post-error cascade is exactly what the engine's frustration metric measures (fires in 81% of calibration runs)"
   },
   "xfail": {
-   "true_positives": "stress fires in 38% of calibration runs: stacked flexibility errors raise the error rate when no stress trigger is active, which dilutes the engine's stress ratio (errors with trigger / errors without)"
+   "true_positives": {
+    "reason": "stress fires in 56% of calibration runs: stacked flexibility errors raise the error rate when no stress trigger is active, which dilutes the engine's stress ratio (errors with trigger / errors without)",
+    "strict": false
+   }
   },
   "calibration": {
-   "seeds": 8,
+   "seeds": 16,
    "matches": 20,
-   "error_rate": 0.566,
+   "error_rate": 0.572,
    "fired": {
     "attention_span": 1.0,
-    "flexibility": 1.0,
-    "frustration": 1.0,
-    "language": 0.25,
-    "stress": 0.375,
-    "working_memory": 0.125
+    "flexibility": 0.8125,
+    "frustration": 0.8125,
+    "processing_speed": 0.0625,
+    "stress": 0.5625,
+    "working_memory": 0.0625
    },
    "mean_metrics": {
-    "language": -0.098,
-    "working_memory": -0.075,
-    "processing_speed": NaN,
-    "flexibility": -0.198,
-    "attention": 1.768,
-    "reasoning": 0.016,
-    "frustration": -0.379,
-    "stress_ratio": 1.91,
-    "impulse_error_rate": 0.105
+    "language": 0.034,
+    "working_memory": -0.002,
+    "processing_speed": 0.029,
+    "flexibility": -0.173,
+    "attention": 1.772,
+    "reasoning": 0.05,
+    "frustration": -0.395,
+    "stress_ratio": 2.045,
+    "impulse_error_rate": 0.118
    },
-   "bkt_mae": 0.589
+   "bkt_mae": 0.591
   }
  }
 }

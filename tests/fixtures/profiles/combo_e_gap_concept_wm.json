@@ -39,13 +39,13 @@
   }
  ],
  "non_diagnosed_targets": {
-  "language": -0.13,
-  "processing_speed": -0.08,
-  "flexibility": -0.05,
-  "attention_span": 3.0,
-  "reasoning": -0.15,
-  "stress": 1.2,
-  "impulsiveness": 0.2
+  "language": 0.0,
+  "processing_speed": 0.0,
+  "flexibility": 0.0,
+  "attention_span": 4.0,
+  "reasoning": -0.05,
+  "stress": 1.0,
+  "impulsiveness": 0.1
  },
  "behavioral_noise": {
   "guess": 0.25,
@@ -75,33 +75,37 @@
    "working_memory"
   ],
   "engine_also_flags": {
-   "language": "language_level is text length/complexity; in this set the long questions are also the heavy, high-Bloom ones",
-   "attention_span": "attention_span tracks overall accuracy (mean run between errors); this profile's extra errors put it past the population mean",
-   "reasoning": "reasoning_level comes from Bloom level and logical steps; the questions this profile misses are mostly high-Bloom ones"
+   "language": "the language_challenging questions in this set are also among the heavy, high-Bloom ones this profile misses (fires in 50% of calibration runs)",
+   "processing_speed": "time-pressure overlaps the questions this profile misses (fires in 56% of calibration runs)",
+   "attention_span": "attention_span tracks overall accuracy (mean run between errors); this profile's extra errors put it past the population mean (fires in 81% of calibration runs)",
+   "reasoning": "reasoning_level comes from Bloom level and logical steps; the questions this profile misses are mostly high-Bloom ones (fires in 100% of calibration runs)"
   },
   "xfail": {},
   "calibration": {
-   "seeds": 8,
+   "seeds": 16,
    "matches": 20,
-   "error_rate": 0.43,
+   "error_rate": 0.434,
    "fired": {
-    "attention_span": 0.75,
-    "language": 1.0,
+    "attention_span": 0.8125,
+    "flexibility": 0.125,
+    "frustration": 0.0625,
+    "language": 0.5,
+    "processing_speed": 0.5625,
     "reasoning": 1.0,
-    "working_memory": 0.75
+    "working_memory": 0.8125
    },
    "mean_metrics": {
-    "language": -0.293,
-    "working_memory": -0.313,
-    "processing_speed": NaN,
-    "flexibility": 0.015,
-    "attention": 2.341,
-    "reasoning": -0.528,
-    "frustration": -0.134,
-    "stress_ratio": 0.983,
-    "impulse_error_rate": 0.111
+    "language": -0.176,
+    "working_memory": -0.332,
+    "processing_speed": -0.141,
+    "flexibility": 0.052,
+    "attention": 2.374,
+    "reasoning": -0.517,
+    "frustration": -0.145,
+    "stress_ratio": 1.041,
+    "impulse_error_rate": 0.11
    },
-   "bkt_mae": 0.403
+   "bkt_mae": 0.399
   }
  }
 }

@@ -1,11 +1,12 @@
 # Testing
 
-241 tests across 25 files: 235 run everywhere, 6 need a disposable MySQL
-server. There are also 3 strict `xfail`s that record known bugs (see below).
-Run from the repo root:
+311 tests across 28 files: 305 run everywhere, 6 need a disposable MySQL
+server. Strict `xfail`s record known bugs and known engine gaps (see below
+and docs/test_profiles.md). Run from the repo root:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest tests/ -q        # full suite, ~40s; MySQL tests skip
+.\.venv\Scripts\python.exe -m pytest tests/ -q        # full suite, ~90s; MySQL tests skip
+.\.venv\Scripts\python.exe -m pytest tests/ -q --ignore=tests/sim   # without the simulations, ~40s
 ```
 
 > The `.venv` is Windows-layout (`Scripts/`, not `bin/`). From WSL always
@@ -90,6 +91,9 @@ students.
 | `tests/api/test_endpoints.py` | 8 | HTTP lifecycle: batch insert + reprocessing, mandatory explanation, misconception tags, ATags, diagnostics job, single and grouped matches, answers → complete. |
 | `tests/api/test_routes.py` | 10 | Routes the lifecycle doesn't reach: student state, treatments GET/POST/PUT, pre/post hints, curriculum and skills, `/questions/query`, 404/400 paths, `preHintIds` + stress post-hint in match creation, grouped match completion. |
 | `tests/db/test_mysql_pipeline.py` | 6 | Real MySQL: migration → indexes → procedures → both seeds on an empty database, idempotent re-run, upgrade of the original thresholds layout, SqlAlchemyRepository round trip. Two xfails (below). |
+| `tests/sim/test_simulated_profiles.py` | 63 | Every Treatments Layout profile (19) simulated 3 × 200 answers on the 27-question test set through the real services: true positives, true negatives, treatment bands, BKT tolerance. Known engine gaps are strict xfails with the reason. See docs/test_profiles.md. |
+| `tests/sim/test_api_simulation.py` | 3 | The question set loads through the curriculum + batch routes; two profiles play real matches over the API (selection included) and get their diagnosis. |
+| `tests/sim/test_system_findings.py` | 4 | The `theoretical_time` insert fix, and three strict xfails: diagnoses never clear, diagnosis runs from the first match, two content gaps empty every match. |
 
 ## Known bugs recorded as strict xfails
 
@@ -108,6 +112,15 @@ it has to flip the test.
    stored under the diagnosis id while the engine names them `attention`,
    `stress_ratio`, `impulse_error_rate`. The treatment bands never see the
    latest delta, so they fall back to the severe level.
+4. `tests/sim/test_system_findings.py`: a student's diagnoses only ever grow;
+   `POST /matches/{id}/complete` diagnoses from the first 10 answers; two
+   content-gap treatment rows leave no candidate question (AND-ed skill
+   filters).
+5. `tests/sim/test_simulated_profiles.py`: profile checks the engine cannot
+   pass yet (language reads text length not the language tags, processing
+   speed is NaN and inverted, attention fires on low accuracy, the CI cutoff
+   sits at the population mean, BKT per-skill whipsaw). Details per profile in
+   docs/test_profiles.md.
 
 ## conftest.py behaviors (apply to every test)
 

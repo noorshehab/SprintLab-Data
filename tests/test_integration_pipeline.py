@@ -23,6 +23,7 @@ def _seed_questions(ds):
             skill_cluster_id=SKILL_CLUSTERS[i % len(SKILL_CLUSTERS)],
             bloom_taxonomy_level=BLOOM_LEVELS[i % len(BLOOM_LEVELS)],
             cognitive_load_index=0.5 + (i % 3),
+            cognitive_load=1 + (i % 4),
         )
 
 
@@ -57,9 +58,22 @@ def test_treatment_and_match_pipeline(pipeline):
     assert student.get_treatments()
 
     questions, pre_hints, post_hints = match_service.set_match('S101')
-    assert isinstance(questions, list)
+    assert questions, 'the treated query must still serve questions'
     assert isinstance(pre_hints, list)
     assert post_hints == []
+
+    #severe working-memory band (no history) caps cognitive load at 2
+    plan = {(r['diagnosis_id'], r['question_attribute']): r['value']
+            for r in student.get_treatments()}
+    assert plan[('working_memory', 'cognitive_load')] == 2
+    served = [item['q'] for item in questions]
+    assert all(q.cognitive_load <= 2 for q in served)
+    #the seeded pool has load 3-4 questions, so the cap really filtered
+    assert any(q.cognitive_load > 2 for q in ds.list_questions())
+
+    #Gap_Absence on KC-BIO-01 limits that skill to recall-level questions
+    bio = [q for q in served if q.skill_cluster_id == 'KC-BIO-01']
+    assert all(q.bloom_taxonomy_level in ('Remember', 'Understand') for q in bio)
 
 
 def test_priors_update_reaches_bandit(pipeline):

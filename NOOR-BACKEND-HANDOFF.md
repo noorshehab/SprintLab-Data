@@ -402,7 +402,7 @@ connection failures.
 
 ## Verification results for this prepared change
 
-- Full regression results: backend **840 passed, 20 skipped, zero failures**; data **353 passed, 9 skipped, 4 xfailed, 7 xpassed**. Baseline expected/unexpected-pass statuses are unchanged. `dotnet build SprintLabs.sln --no-restore --verbosity quiet` succeeded with zero errors.
+- Full regression results: backend **840 passed, 20 skipped, zero failures**; data **364 passed, 9 skipped, 4 xfailed, 7 xpassed**. Baseline expected/unexpected-pass statuses are unchanged. `dotnet build SprintLabs.sln --no-restore --verbosity quiet` succeeded with zero errors.
 - The final review found and corrected implicit environment identity and oversized
   escaped JSON issues. Five regression cases passed (omitted/invalid environment,
   explicit environment, and large accepted completion). Python accepted the actual
@@ -547,3 +547,7 @@ ownership and cross-replica deduplication; container deployment requires MySQL
 configuration. Live MySQL/staging and maximum-payload capacity were outside this
 local verification; treating them as certified would risk rollout failures, so
 they remain explicit acceptance checks before production promotion.
+
+## PR publication verification
+
+The feature branch was synchronized with development `8dcf5be`. The new standalone mock CLI and testing guide were exercised against an isolated local RabbitMQ 4.4 container: initial backlog, exact durable receipt, unchanged duplicate, offline backlog/restart recovery and mandatory unroutable-publish failure. Six mock-helper unit tests passed. Final full Python suite after the development update: **364 passed, 9 skipped, 4 xfailed, 7 xpassed**; baseline expected/unexpected-pass statuses unchanged. No live broker or database was modified. See NOOR-BROKER-TESTING.md for runnable steps.

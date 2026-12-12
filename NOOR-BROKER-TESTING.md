@@ -339,3 +339,7 @@ the VM or shared staging databases to reset a local test.
 | Another mock is a conflict | Use `create` with a new match ID; same match/player must not get a second event ID |
 | Compose refuses SQLite | Expected: configure one shared MySQL inbox for container replicas |
 | Pika blocking-adapter deprecation warning | Supported by pinned 1.5.1; migrate before upgrading to Pika 2 |
+
+## Recorded verification for this PR
+
+The documented mock workflow was exercised on an isolated local RabbitMQ 4.4 broker with a real receiver process and file-backed inbox. Initial backlog, exact receipt, unchanged duplicate and offline/restart recovery passed; mandatory unroutable publication failed as expected. The corrected PowerShell stdin invocation resolved repository imports. Six mock-helper unit tests passed. After synchronizing with development `8dcf5be`, the full suite reported **364 passed, 9 skipped, 4 xfailed, 7 xpassed**. Existing expected/unexpected-pass baseline statuses are unchanged. No deployed VM broker/database was modified.

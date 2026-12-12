@@ -27,9 +27,9 @@ def _student_with_responses(errors):
 
 
 def test_short_attention_span_gets_a_stronger_than_mild_treatment():
-    # an error every other answer: error-free windows of ~2 questions,
-    # well under the population mean of 2.68
-    ds = _student_with_responses([i % 2 for i in range(100)])
+    # the last three answers of every 10-question match wrong: the error
+    # rate starts rising at question 8, well before chance would put it
+    ds = _student_with_responses([1 if i % 10 >= 7 else 0 for i in range(100)])
     engine = behavioral_diagnosis_engine(ds)
 
     result = engine.diagnose_student('S1')

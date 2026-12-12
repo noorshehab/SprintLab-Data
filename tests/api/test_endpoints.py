@@ -27,6 +27,9 @@ SEED_QUESTIONS = [
                        'A ball rolls down an inclined plane; calculate its '
                        'final velocity after three seconds of acceleration.'),
      'correct_answer_content': 'x = y + z * 2',
+     'explanation': ('The mitochondrion is the powerhouse of the cell.'
+                     if i % 2 == 0 else
+                     'Use v = u + at with the given acceleration and time.'),
      }
     for i in range(8)
 ]
@@ -47,6 +50,7 @@ def test_batch_insert_reprocesses_corpus(client):
     all_qs = client.request('GET', '/questions', json={'allQs': 'True'}).json()['Questions']
     assert len(all_qs) == len(SEED_QUESTIONS)
     for q in all_qs:
+        assert q['explanation']
         assert q['language_level'] in ('Q1', 'Q2', 'Q3', 'Q4')
         assert q['reasoning_level'] in ('Q1', 'Q2', 'Q3', 'Q4')
         assert q['p_t'] >= 0
@@ -65,6 +69,59 @@ def test_get_questions_by_ids(client):
 
     #no filter -> error
     assert client.request('GET', '/questions', json={'allQs': 'False'}).status_code == 400
+
+
+def test_explanation_is_mandatory(client):
+    question = dict(SEED_QUESTIONS[0])
+    question.pop('explanation')
+    resp = client.post('/questions/batch', json={'Questions': [question]})
+    assert resp.status_code == 422
+
+
+def test_option_misconception_tag_roundtrip(client):
+    question = dict(SEED_QUESTIONS[0])
+    question['q_id'] = 'q-misconception'
+    question['options'] = [
+        {'option_id': 'q-misconception-A', 'content': 'A', 'is_correct': True},
+        {'option_id': 'q-misconception-B', 'content': 'B', 'is_correct': False,
+         'misconception_tag': 'confuses-power-with-energy'},
+    ]
+    resp = client.post('/questions/batch', json={'Questions': [question]})
+    assert resp.status_code == 201
+
+    body = client.request(
+        'GET', '/questions', json={'allQs': 'False', 'ids': ['q-misconception']}
+    ).json()
+    options = body['Questions'][0]['options']
+    assert options[0]['misconception_tag'] is None
+    assert options[1]['misconception_tag'] == 'confuses-power-with-energy'
+
+
+def test_response_exposes_all_prewritten_atags(client):
+    question = dict(SEED_QUESTIONS[0])
+    question['q_id'] = 'q-atags'
+    question['options'] = [
+        {'option_id': 'q-atags-A', 'content': 'correct', 'is_correct': True,
+         'display_order': 0},
+        {'option_id': 'q-atags-B', 'content': 'wrong', 'is_correct': False,
+         'display_order': 1, 'content_gap_type': 'Gap_Misconception',
+         'distractor_impulsive': True},
+    ]
+    assert client.post('/questions/batch',
+                       json={'Questions': [question]}).status_code == 201
+    client.post('/students', json={'studentId': 'S-ATAG'})
+    client.post('/diagnostics/run', json={
+        'studentId': 'S-ATAG',
+        'Answers': [{'questionId': 'q-atags', 'optionId': 'q-atags-B',
+                     'responseTimeSeconds': 1.0}],
+    })
+
+    records = client.get('/students/S-ATAG/responses').json()['responses']
+    assert len(records) == 1
+    assert records[0]['error'] is True
+    assert set(records[0]['answerTags']) == {
+        'Distractor_Impulsive', 'Gap_Misconception'}
+    assert records[0]['answerTag'] in records[0]['answerTags']
 
 
 def test_full_match_lifecycle(client):
@@ -145,3 +202,30 @@ def test_full_match_lifecycle(client):
     profile = client.get('/students/S-API').json()
     assert profile['priors']
     assert profile['responsesCount'] >= len(served_ids) + 2
+
+
+def test_group_match_creation_splits_waiting_players(client):
+    client.post('/questions/batch', json={'Questions': SEED_QUESTIONS})
+    for student_id in ('S-G1', 'S-G2', 'S-G3'):
+        client.post('/students', json={'studentId': student_id})
+
+    created = client.post('/matches', json={
+        'playerIds': ['S-G1', 'S-G2', 'S-G3'],
+        'groupSize': 2,
+    })
+
+    assert created.status_code == 201
+    groups = created.json()['groups']
+    assert len(groups) == 2
+    assert sorted(
+        player_id for group in groups for player_id in group['playerIds']
+    ) == ['S-G1', 'S-G2', 'S-G3']
+    assert all(group['matchId'] for group in groups)
+    assert all(group['questions'] for group in groups)
+
+    invalid = client.post('/matches', json={
+        'studentId': 'S-G1',
+        'playerIds': ['S-G1', 'S-G2'],
+        'groupSize': 2,
+    })
+    assert invalid.status_code == 422

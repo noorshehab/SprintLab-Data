@@ -87,7 +87,6 @@ mlflow.log
 
 # Data files
 data/
-docs/
 datasets/
 *.csv
 *.parquet
@@ -168,7 +167,3 @@ ray_results/
 *.dvc
 
 docs/
-demo/
-notebooks/
-scripts/
-ML/

@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 
 from services.question_processing.feature_derivation import (
-    derive_features, derive_variables_count_from_text, get_variable_ner)
+    derive_features, get_variable_ner)
 from services.question_processing.scibert_ner import (
     CONCEPT_LEXICON, ScienceEntityNER,
     _lexicon_spans, _unit_anchored_quantities)
@@ -134,34 +134,39 @@ def test_ner_failure_falls_back_to_lexicon():
 
 #--- feature_derivation integration ---------------------------------------
 
-def test_derive_features_uses_ner_when_source_lacks_num_variables(monkeypatch):
-    monkeypatch.setattr(ScienceEntityNER, 'count', lambda self, text: 4)
+def test_derive_features_defaults_missing_numeric_features():
     df = pd.DataFrame({
         'question_id': ['q1'],
         'Question_Text': ['some science question'],
     })
     enriched = derive_features(df)
-    assert enriched['num_variables'].tolist() == [4]
+    assert enriched['variables_count'].tolist() == [0]
+    assert enriched['logical_steps'].tolist() == [0]
+    assert enriched['theoretical_time'].tolist() == [30.0]
+    assert enriched['time_pressure_index'].tolist() == [1]
 
 
-def test_source_provided_num_variables_wins(monkeypatch):
-    monkeypatch.setattr(ScienceEntityNER, 'count',
-                        lambda self, text: pytest.fail(
-                            'must not run NER when source provides the column'))
+def test_time_pressure_uses_explicit_theoretical_time():
+    df = pd.DataFrame({
+        'question_id': ['q1', 'q2', 'q3'],
+        'Question_Text': ['a question', 'another question', 'third question'],
+        'Logical_Steps': [1, 2, 3],
+        'theoretical_time': [10, 30, 60],
+    })
+    enriched = derive_features(df)
+    assert enriched['theoretical_time'].tolist() == [10, 30, 60]
+    assert enriched['time_pressure_index'].tolist() == [5, 2, 1]
+
+
+def test_source_provided_variables_count_wins():
     df = pd.DataFrame({
         'question_id': ['q1'],
         'Question_Text': ['some question'],
         'Variables_Count': [7],
     })
     enriched = derive_features(df)
-    assert enriched['num_variables'].tolist() == [7]
+    assert enriched['variables_count'].tolist() == [7]
 
 
 def test_shared_instance_is_lazy_and_cached():
     assert get_variable_ner() is get_variable_ner()
-
-
-def test_derive_helper_handles_empty_texts():
-    counts = derive_variables_count_from_text([
-        'the animal has fur', '', None])
-    assert isinstance(counts, list) and len(counts) == 3

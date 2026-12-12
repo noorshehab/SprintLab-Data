@@ -18,14 +18,22 @@ def _corpus_frame(data_service):
     for q in data_service.list_questions():
         rows.append({
             'question_id': q.id,
-            'Question_Text': q.question_text or '',
-            'Correct_Answer_Content': q.correct_answer_content or '',
-            'Question_Language': {'en': 'English', 'ar': 'Arabic'}.get(q.language, 'English'),
-            'Skill_Cluster_ID': q.skill_cluster_id,
-            'Difficulty_Level': q.difficulty_level,
-            'Logical_Steps': q.logical_steps,
-            'Time_Pressure_Flag': q.time_pressure_flag,
-            'Cognitive_Load_Index': q.cognitive_load_index,
+            'question_text': q.question_text or '',
+            'Question_Language': {'en': 'English', 'ar': 'Arabic'}.get(
+                getattr(q, 'language', 'en'), 'English'
+            ),
+            'skill_cluster_id': q.skill_cluster_id,
+            'unit_id': q.unit_id,
+            'subject': getattr(q, 'subject', None),
+            'grade_band': getattr(q, 'grade_band', None),
+            'curriculum': getattr(q, 'curriculum', None),
+            'difficulty_level': q.difficulty_level,
+            'variables_count': q.variables_count,
+            'logical_steps': q.logical_steps,
+            'theoretical_time': q.theoretical_time,
+            'bloom_taxonomy_level': q.bloom_taxonomy_level,
+            'time_pressure_flag': q.time_pressure_flag,
+            'cognitive_load_index': q.cognitive_load_index,
         })
     return rows
 
@@ -43,9 +51,9 @@ def _write_back(data_service, enriched) -> int:
             'language_level': row.get('language_level'),
             'reasoning_level': row.get('reasoning_level'),
             'cognitive_load_index': int(row.get('cognitive_load_index') or 0),
-            'cognitive_load': float(row.get('cognitive_load') or 0.0),
-            'num_unknowns': int(row.get('num_unknowns') or 0),
-            'num_operations': int(row.get('num_operations') or 0),
+            'cognitive_load': float(row.get('cognitive_load_index') or 0.0),
+            'time_pressure_index': int(row.get('time_pressure_index') or 1),
+            'language_challenge_type': row.get('language_challenge_type'),
             'p_t': float(row.get('p_t') or 0.0),
             'p_s': float(row.get('p_s') or 0.0),
             'p_g': float(row.get('p_g') or 0.0),
@@ -64,12 +72,8 @@ def _skill_ids(data_service) -> list[str]:
     return sorted(ids)
 
 
-def reprocess_corpus(data_service, mediator) -> dict:
-    """Recompute derived fields corpus-wide and rebuild the skills map.
-
-    mediator: any Mediator whose request() handles add_skill
-    (Diagnosis_service). Returns a summary dict for logging/response.
-    """
+def reprocess_corpus(data_service) -> dict:
+    """Recompute derived fields corpus-wide and rebuild the skills map."""
     qp = question_processing_service()
     rows = _corpus_frame(data_service)
     if not rows:
@@ -87,10 +91,9 @@ def reprocess_corpus(data_service, mediator) -> dict:
     #skills: embeddings are cached on disk; only new skill texts get embedded
     skill_ids = _skill_ids(data_service)
     if skill_ids:
-        qp.mediator = mediator
         qp.embed_skills(skill_texts={sid: sid.replace('-', ' ') for sid in skill_ids})
         qp.build_similar_skills_map()
-        qp.register_skills()
+        qp.register_skills(data_service=data_service)
 
     log.info("corpus reprocessed | questions=%d skills=%d",
              written, len(skill_ids))

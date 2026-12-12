@@ -9,7 +9,7 @@ contextual bandit.
 ## Quick start
 
 ```bash
-# run all 103 tests (venv is Windows-layout: use Scripts/, not bin/)
+# run all 117 tests (venv is Windows-layout: use Scripts/, not bin/)
 ./.venv/Scripts/python.exe -m pytest tests/ -v
 
 # HTTP API (OpenAPI docs at /docs)
@@ -26,11 +26,11 @@ Full handover documentation lives in [`docs/`](docs/HANDOVER.md):
 | Doc | Contents |
 |---|---|
 | [HANDOVER](docs/HANDOVER.md) | Start here — overview, repo map, quick start |
-| [architecture](docs/architecture.md) | Mediator pattern, service graph, storage seam |
+| [architecture](docs/architecture.md) | LearningAnalytics service graph, diagnosis gates, storage seam |
 | [components](docs/components.md) | Per-module reference: BKT, behavioral metrics, treatment plans, serving, question processing |
 | [api](docs/api.md) | HTTP endpoints and contracts |
 | [demo](docs/demo.md) | The interactive demo |
-| [testing](docs/testing.md) | What the 103 tests guard and how to run them |
+| [testing](docs/testing.md) | What the 117 tests guard and how to run them |
 | [operations](docs/operations.md) | Env vars, limits, Postgres/vector-DB roadmap |
 
 ## Structure

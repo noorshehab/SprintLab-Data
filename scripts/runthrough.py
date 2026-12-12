@@ -31,6 +31,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
+from pathlib import Path
 
 PROFILES = ('average', 'weak', 'stress', 'impulsive', 'attention', 'working_memory')
 
@@ -57,9 +58,18 @@ HINT_DIAGNOSES = ('working_memory', 'flexibility', 'language', 'impulsiveness')
 
 #--- HTTP --------------------------------------------------------------------
 
+def normalize_base_url(base_url: str) -> str:
+    """Tolerate the forms the URL arrives in from CI variables: stray
+    whitespace or line breaks, and a bare host without a scheme."""
+    url = (base_url or '').strip()
+    if url and '://' not in url:
+        url = 'https://' + url
+    return url.rstrip('/')
+
+
 class Api:
     def __init__(self, base_url: str, timeout: float = 120.0):
-        self.base = base_url.rstrip('/')
+        self.base = normalize_base_url(base_url)
         self.timeout = timeout
         self.calls = 0
 
@@ -77,7 +87,10 @@ class Api:
                 status, raw = resp.status, resp.read()
         except urllib.error.HTTPError as exc:
             status, raw = exc.code, exc.read()
-        payload = json.loads(raw) if raw else None
+        try:
+            payload = json.loads(raw) if raw else None
+        except ValueError:  # plain-text error pages ("Internal Server Error")
+            payload = raw.decode(errors='replace')[:300]
         if status not in ok:
             raise RuntimeError(f'{method} {path} -> {status}: {str(payload)[:300]}')
         return payload
@@ -267,13 +280,91 @@ def seed_questions(api: Api, count: int, tag: str):
     return result.get('NumInserted', 0)
 
 
+#--- Treatments Layout profiles (tests/fixtures/profiles) ----------------------
+
+class _ApiClient:
+    """Adapter so scripts/simulate/play.py can drive this script's Api."""
+
+    def __init__(self, api: Api):
+        self.api = api
+
+    def post(self, path, body=None):
+        return self.api.post(path, body)
+
+    def get(self, path, params=None):
+        return self.api.get(path, params=params)
+
+
+def run_fixture_profiles(api: Api, profiles: list, tags: dict, matches: int,
+                         tag: str, seed: int) -> list:
+    from simulate.play import play_student
+
+    runs = []
+    client = _ApiClient(api)
+    for i, profile in enumerate(profiles):
+        pid = profile['profile_id']
+        run = StudentRun(f'{tag}-{pid}', pid)
+        runs.append(run)
+        try:
+            logs = play_student(client, run.student_id, profile, tags, matches,
+                                seed=seed + i)
+            run.answered = sum(len(m) for m in logs)
+            run.matches = sum(1 for m in logs if m)
+            empty = sum(1 for m in logs if not m)
+            history = api.get(f'/students/{run.student_id}/diagnoses/history',
+                              params={'window': 1}).get('history') or [{}]
+            latest = set(history[-1].get('diagnoses') or [])
+            exp = profile['expected']
+            known = (exp.get('xfail') or {}).get('true_positives')
+            if isinstance(known, dict):  # {'reason', 'strict'}
+                known = known.get('reason')
+            for diagnosis in exp['diagnoses']:
+                if diagnosis in latest:
+                    run.check(True, f'diagnosed {diagnosis}')
+                elif known:
+                    run.skip(f'diagnosed {diagnosis}', 'known engine gap: ' + known[:90])
+                else:
+                    # one run on a live server (question selection, treatments,
+                    # a shared bandit) misses a diagnosis now and then even when
+                    # the offline calibration catches it 90%+ of the time; the
+                    # detection-rate checks live in tests/sim, so here it WARNs
+                    rate = (exp.get('calibration') or {}).get('fired', {}).get(diagnosis)
+                    detail = f'latest run={sorted(latest)}' + (
+                        f'; caught in {rate:.0%} of calibration runs' if rate is not None else '')
+                    run.checks.append(('WARN', f'diagnosed {diagnosis}', detail))
+            allowed = set(exp['diagnoses']) | set(exp['engine_also_flags'])
+            extra = latest - allowed
+            if extra and (exp.get('xfail') or {}).get('true_negatives'):
+                run.skip('no unrelated diagnoses', 'known engine gap: ' + ', '.join(sorted(extra)))
+            elif extra:
+                # one run is noisy: each CI metric false-flags ~10-25% of single
+                # runs on this set (docs/test_profiles.md); the pytest suite
+                # checks true negatives over several runs instead
+                run.checks.append(('WARN', 'no unrelated diagnoses',
+                                   f'unexpected in this run={sorted(extra)}'))
+            else:
+                run.check(True, 'no unrelated diagnoses')
+            run.check(run.answered >= 100, '100+ answers',
+                      f'{run.answered} answers' + (f', {empty} empty matches' if empty else ''))
+        except Exception as exc:
+            run.check(False, 'run completed', str(exc))
+        print(f'  {run.student_id}: {run.answered} answers in {run.matches} matches')
+    return runs
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--base-url', default='http://localhost:8000')
     parser.add_argument('--students', type=int, default=len(PROFILES),
                         help='students to run; profiles are assigned round-robin')
     parser.add_argument('--profiles', default=','.join(PROFILES),
-                        help=f'comma list from: {", ".join(PROFILES)}')
+                        help=f'comma list from: {", ".join(PROFILES)}; or a profile '
+                             'file/folder such as tests/fixtures/profiles')
+    parser.add_argument('--question-set', default='',
+                        help='load a question set (e.g. tests/fixtures/questions/test_set.json) '
+                             'first: curriculum + questions (fresh local servers only)')
+    parser.add_argument('--matches', type=int, default=12,
+                        help='matches per student when --profiles is a fixture path')
     parser.add_argument('--answers', type=int, default=130,
                         help='answers per student (first diagnosis needs 100)')
     parser.add_argument('--seed-questions', type=int, default=0,
@@ -281,10 +372,17 @@ def main(argv=None) -> int:
     parser.add_argument('--seed', type=int, default=42)
     args = parser.parse_args(argv)
 
-    profiles = [p.strip() for p in args.profiles.split(',') if p.strip()]
-    bad = [p for p in profiles if p not in PROFILES]
-    if bad:
-        parser.error(f'unknown profiles: {bad}')
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    fixture_profiles = None
+    if Path(args.profiles).exists():
+        from simulate.play import load_profiles
+        fixture_profiles = load_profiles(args.profiles)
+        profiles = []
+    else:
+        profiles = [p.strip() for p in args.profiles.split(',') if p.strip()]
+        bad = [p for p in profiles if p not in PROFILES]
+        if bad:
+            parser.error(f'unknown profiles: {bad}')
 
     api = Api(args.base_url)
     rng = random.Random(args.seed)
@@ -297,14 +395,28 @@ def main(argv=None) -> int:
         return 1
     if args.seed_questions:
         print(f'seeded {seed_questions(api, args.seed_questions, tag)} questions')
+    tags = {}
+    if args.question_set:
+        from simulate.play import load_question_set, seed_question_set
+        qset = load_question_set(args.question_set)
+        tags = qset.get('sim_tags') or {}
+        print(f'loaded {seed_question_set(_ApiClient(api), qset)} questions from '
+              f'{args.question_set}')
 
     available_hints: dict[str, list[str]] = {}
+    hint_errors = []
     for diagnosis in (*HINT_DIAGNOSES, 'stress'):
-        hints = api.get('/hints/pre', params={'diagnosis': diagnosis}).get('hints') or []
+        try:
+            hints = api.get('/hints/pre', params={'diagnosis': diagnosis}).get('hints') or []
+        except RuntimeError as exc:
+            hint_errors.append(str(exc))
+            hints = []
         available_hints[diagnosis] = [h['hintId'] for h in hints]
 
     runs = []
-    for i in range(args.students):
+    if fixture_profiles is not None:
+        runs = run_fixture_profiles(api, fixture_profiles, tags, args.matches, tag, args.seed)
+    for i in range(0 if fixture_profiles is not None else args.students):
         profile = profiles[i % len(profiles)]
         run = StudentRun(f'{tag}-{profile}-{i}', profile)
         runs.append(run)
@@ -330,7 +442,10 @@ def main(argv=None) -> int:
         if run.untagged:
             print(f'      NOTE  {run.untagged} answers were to questions without options')
     print(f'\n{len(runs) - failed}/{len(runs)} students passed')
-    return 1 if failed else 0
+    if hint_errors:
+        print(f'FAIL  pre-hint lookup: {hint_errors[0]}'
+              + (f' (and {len(hint_errors) - 1} more)' if len(hint_errors) > 1 else ''))
+    return 1 if failed or hint_errors else 0
 
 
 if __name__ == '__main__':

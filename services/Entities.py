@@ -1,7 +1,7 @@
 from __future__ import annotations
 from typing import Any, List, Optional
 from sqlalchemy import String, Float, Integer, Boolean, ForeignKey, Table, Column
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, reconstructor
 from services.Interfaces import CrystalText 
 
 class Base(DeclarativeBase):
@@ -277,7 +277,12 @@ class QuestionAttributes(Base):
         p_t: float = 0.0,
         p_s: float = 0.0,
         p_g: float = 0.0,
+        theoretical_time: float | None = None,
     ) -> None:
+        # theoretical_time is the API's name (QuestionAttributesIn); it used
+        # to crash batch inserts with an unexpected-keyword TypeError
+        if theoretical_time is not None and theoretical_solving_time is None:
+            theoretical_solving_time = theoretical_time
         self.difficulty_level = difficulty_level
         self.bloom_taxonomy_level = bloom_taxonomy_level
         self.population_difficulty = population_difficulty
@@ -326,6 +331,7 @@ class QuestionAttributes(Base):
                 "time_pressure_index": self.time_pressure_index,
                 "reasoning_level": self.reasoning_level,
                 "language_level": self.language_level,
+                "language_challenging": bool(self.language_challenging),
                 "language_challenge_type": self.language_challenge_type,
                 "p_g": self.p_g,
                 "p_t": self.p_t,
@@ -476,6 +482,12 @@ class PreHint(Base, CrystalText):
         self.diagnosis = diagnosis
         self.hint_type = hint_type
 
+    @reconstructor
+    def _init_on_load(self) -> None:
+        # rows loaded from MySQL skip __init__; without this get_text() raised
+        # AttributeError and GET /hints/pre returned 500 on staging
+        CrystalText.__init__(self, self.hint_text, self.hint_id)
+
     def get_diagnosis(self) -> str | None:
         return self.diagnosis
 
@@ -503,6 +515,10 @@ class PostHint(Base, CrystalText):
         self.hint_text = hint_text
         self.question_id = question_id
         self.hint_order = hint_order
+
+    @reconstructor
+    def _init_on_load(self) -> None:
+        CrystalText.__init__(self, self.hint_text, self.hint_id)
 
     def get_question_id(self) -> str:
         return self.question_id
@@ -793,7 +809,12 @@ class Student(Base):
         self.responses.append((match_id, date, q_id, response, error, timeout, time, stress_triggers, hints_used, atag))
 
     def add_diagnosis(self, diagnosis: str) -> None:
-        self.diagnoses.append(diagnosis)
+        if diagnosis not in self.diagnoses:
+            self.diagnoses.append(diagnosis)
+
+    def set_diagnoses(self, diagnoses: list) -> None:
+        # each diagnosis run replaces the current set; the history keeps runs
+        self.diagnoses = list(dict.fromkeys(diagnoses))
 
     def add_diagnosis_record(self, timestamp: str, deltas: dict, diagnoses: list) -> None:
         self.deltas_history[timestamp] = deltas

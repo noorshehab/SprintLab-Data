@@ -1,0 +1,94 @@
+{
+ "profile_id": "base_average",
+ "archetype": "No diagnosis - Average",
+ "description": "Population-mean masteries, a couple of concept gaps, no behavioral deficit.",
+ "source": "treatments_layout",
+ "base": "average",
+ "latent_masteries": {
+  "SKILL_ACIDS_ALKALIS_NEUTRALISATION": 0.69,
+  "SKILL_AEROBIC_VS_ANAEROBIC_WORD_EQUATIONS": 0.74,
+  "SKILL_BACTERIAL_ANAEROBIC_RESPIRATION": 0.63,
+  "SKILL_BILE_AND_PH_NEUTRALISATION": 0.69,
+  "SKILL_BOILING_POINT_INTERMOLECULAR_FORCES": 0.69,
+  "SKILL_CARBON_DIOXIDE_LIMEWATER_TEST": 0.73,
+  "SKILL_ELECTRODE_REDOX_REACTIONS": 0.69,
+  "SKILL_EXPERIMENTAL_CONTROLS": 0.69,
+  "SKILL_HUMAN_ANAEROBIC_RESPIRATION": 0.6,
+  "SKILL_NUTRITION_ASSIMILATION_DEFINITIONS": 0.68,
+  "SKILL_PETROLEUM_FRACTIONS": 0.7,
+  "SKILL_PHOTOSYNTHESIS_LIMITING_REQUIREMENTS": 0.62,
+  "SKILL_REDOX_ELECTRON_TRANSFER": 0.66,
+  "SKILL_YEAST_FERMENTATION_GAS_TEST": 0.63,
+  "u1.l1.o1.sc_density": 0.7,
+  "u1.l2.o1.sc_atomic_num": 0.59,
+  "u1.l2.o1.sc_config": 0.6,
+  "u2.l1.o1.sc_pe_ke": 0.64,
+  "u2.l2.o1.sc_conservation": 0.57,
+  "u2.l3.o1.sc_heat_transfer": 0.73,
+  "u3.l1.o1.sc_taxonomy": 0.64,
+  "u3.l2.o1.sc_adaptation": 0.69
+ },
+ "diagnoses": [],
+ "non_diagnosed_targets": {
+  "language": 0.0,
+  "working_memory": -0.05,
+  "processing_speed": 0.0,
+  "flexibility": 0.0,
+  "attention_span": 4.0,
+  "reasoning": -0.05,
+  "stress": 1.0,
+  "impulsiveness": 0.1
+ },
+ "behavioral_noise": {
+  "guess": 0.25,
+  "slip": 0.05
+ },
+ "content_gaps": {
+  "knowledge_absence": [],
+  "weak_prior_knowledge": [],
+  "gap_concept": [
+   "u1.l2.o1.sc_atomic_num",
+   "u3.l2.o1.sc_adaptation"
+  ]
+ },
+ "effects": {
+  "gap_concept": {
+   "extra_error": 0.25
+  }
+ },
+ "expected": {
+  "diagnoses": [],
+  "engine_also_flags": {},
+  "xfail": {
+   "true_negatives": {
+    "reason": "attention_span, working_memory: single-run noise: with 200 answers on 27 questions this metric's spread between runs is wider than the gap between this student and the cutoff (the cutoff is the impaired population's mean, so a student well clear of it on average still crosses it in some runs) (attention_span 25%, working_memory 31%)",
+    "strict": false
+   }
+  },
+  "calibration": {
+   "seeds": 16,
+   "matches": 20,
+   "error_rate": 0.326,
+   "fired": {
+    "attention_span": 0.25,
+    "flexibility": 0.1875,
+    "language": 0.0625,
+    "processing_speed": 0.125,
+    "reasoning": 0.1875,
+    "working_memory": 0.3125
+   },
+   "mean_metrics": {
+    "language": -0.003,
+    "working_memory": -0.164,
+    "processing_speed": -0.015,
+    "flexibility": 0.039,
+    "attention": 3.006,
+    "reasoning": -0.142,
+    "frustration": -0.102,
+    "stress_ratio": 0.908,
+    "impulse_error_rate": 0.118
+   },
+   "bkt_mae": 0.332
+  }
+ }
+}

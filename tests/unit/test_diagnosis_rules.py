@@ -21,7 +21,8 @@ def _frame(**overrides):
         'stress_triggers': [0] * N,
         'atag': [None] * N,
         'atags': [[] for _ in range(N)],
-        'time_pressure_flag': [i % 2 for i in range(N)],
+        'time_pressure_index': [[1, 2, 4, 5][i % 4] for i in range(N)],
+        'language_challenging': [i % 3 == 0 for i in range(N)],
         'reasoning_level': [['Q1', 'Q2', 'Q3', 'Q4'][i % 4] for i in range(N)],
         'language_level': [['Q1', 'Q2', 'Q3', 'Q4'][i % 4] for i in range(N)],
         'unit': ['U1'] * N,
@@ -90,10 +91,20 @@ def test_reasoning_more_errors_on_hard_reasoning_questions():
     assert 'reasoning' in _diagnosed(df)
 
 
-def test_language_more_errors_on_hard_language_questions():
-    errors = [1 if lvl == 'Q4' else 0 for lvl in _frame()['language_level']]
-    df = _frame(error=errors, reasoning_level=['Q2'] * N)
-    assert 'language' in _diagnosed(df)
+def test_language_more_errors_on_language_challenging_questions():
+    errors = [1 if hard else 0 for hard in _frame()['language_challenging']]
+    result = diagnosis(_frame(error=errors))
+    assert result['language'] == -1
+    assert 'language' in result['diagnoses']
+
+
+def test_language_ignores_text_length_quartiles():
+    # long (Q4) questions failing but no challenging wording: not language
+    errors = [1 if lvl == 'Q4' and not hard else 0 for lvl, hard in zip(
+        _frame()['language_level'], _frame()['language_challenging'])]
+    result = diagnosis(_frame(error=errors, reasoning_level=['Q2'] * N))
+    assert result['language'] > 0
+    assert 'language' not in result['diagnoses']
 
 
 def test_flexibility_errors_right_after_a_unit_switch():
@@ -132,14 +143,20 @@ def test_working_memory_errors_on_high_load_questions():
     assert 'working_memory' in result['diagnoses']
 
 
-def test_processing_speed_rule_as_implemented():
-    # delta = error(time pressure) - error(no time pressure); the population
-    # mean is negative and the rule flags deltas below its CI bound
-    tp = _frame()['time_pressure_flag']
-    errors = [0 if flag else 1 for flag in tp]
+def test_processing_speed_more_errors_under_time_pressure():
+    # high pressure = top quartile of time_pressure_index (here: 5); delta =
+    # error(low) - error(high); more errors under pressure is worse (lower)
+    errors = [1 if tpi == 5 else 0 for tpi in _frame()['time_pressure_index']]
     result = diagnosis(_frame(error=errors))
     assert result['processing_speed'] == -1
     assert 'processing_speed' in result['diagnoses']
+
+
+def test_processing_speed_fewer_errors_under_pressure_is_not_flagged():
+    errors = [0 if tpi == 5 else 1 for tpi in _frame()['time_pressure_index']]
+    result = diagnosis(_frame(error=errors))
+    assert result['processing_speed'] == 1
+    assert 'processing_speed' not in result['diagnoses']
 
 
 def test_stress_errors_double_under_stress_triggers():

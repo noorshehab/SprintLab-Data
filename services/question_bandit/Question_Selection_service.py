@@ -59,14 +59,55 @@ class Question_Selection_Service:
             treatments, list(profile.diagnoses), self._profile_key(profile))
 
     def _candidate_questions(self, treatments, diagnoses, context_id: str) -> dict:
-        parameters=self._unwrap_treatments(treatments, diagnoses)
-        candidates=self.data_service.query(parameters) or {}
-        log.info("get_candidate_questions | context=%s conditions=%d matches=%d",
-                 context_id,len(parameters),len(candidates))
-        if not candidates:
-            log.warning("no candidate questions matched | context=%s conditions=%s",
-                        context_id,parameters)
+        """Candidates for a match.
+
+        Behavioral treatment rows (Topic 'general') apply to every question.
+        Content-gap rows carry a skill cluster as Topic and apply only to that
+        skill's questions: a gap on skill X limits which X questions are served
+        and leaves every other skill alone. (They used to be AND-ed into one
+        query, so one gap restricted the whole match to skill X and two gaps
+        on different skills matched nothing.) A match is never left empty:
+        if the constraints match nothing, they are relaxed.
+        """
+        parameters = self._unwrap_treatments(treatments, diagnoses)
+        general, by_skill = self._split_conditions(parameters)
+
+        base = self.data_service.query(general) or {}
+        candidates = {qid: q for qid, q in base.items()
+                      if not self._question_skills(q) & set(by_skill)}
+        for skill_id, conditions in by_skill.items():
+            candidates.update(self.data_service.query(general + conditions) or {})
+
+        relaxed = None
+        if not candidates and base:
+            relaxed, candidates = 'content-gap constraints', base
+        if not candidates and parameters:
+            relaxed, candidates = 'all constraints', self.data_service.query([]) or {}
+        if relaxed:
+            log.warning("no candidate questions matched; relaxed %s | context=%s conditions=%s",
+                        relaxed, context_id, parameters)
+        log.info("get_candidate_questions | context=%s conditions=%d gap_skills=%d matches=%d",
+                 context_id, len(parameters), len(by_skill), len(candidates))
         return candidates
+
+    @staticmethod
+    def _split_conditions(parameters: list[dict]) -> tuple[list[dict], dict[str, list[dict]]]:
+        general, by_skill = [], {}
+        for condition in parameters:
+            topic = condition.get('Topic')
+            if topic is None or str(topic).lower() in ('general', 'all', 'skill_cluster_id'):
+                general.append(condition)
+            else:
+                by_skill.setdefault(str(topic), []).append(condition)
+        return general, by_skill
+
+    @staticmethod
+    def _question_skills(question) -> set[str]:
+        skills = {str(s) for s in (getattr(question, 'skill_ids', None) or [])}
+        cluster = getattr(question, 'skill_cluster_id', None)
+        if cluster:
+            skills.add(str(cluster))
+        return skills
 
     def _unwrap_treatments(self, treatments: list[dict], diagnoses: list[str]) -> list[dict]:
         diagnosis_set = set(diagnoses)

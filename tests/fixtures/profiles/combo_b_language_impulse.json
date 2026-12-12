@@ -1,0 +1,113 @@
+{
+ "profile_id": "combo_b_language_impulse",
+ "archetype": "Combined B - Language + Impulse",
+ "description": "Average student combining: language, impulsiveness; penalties stack.",
+ "source": "treatments_layout",
+ "base": "average",
+ "latent_masteries": {
+  "SKILL_ACIDS_ALKALIS_NEUTRALISATION": 0.82,
+  "SKILL_AEROBIC_VS_ANAEROBIC_WORD_EQUATIONS": 0.82,
+  "SKILL_BACTERIAL_ANAEROBIC_RESPIRATION": 0.8,
+  "SKILL_BILE_AND_PH_NEUTRALISATION": 0.8,
+  "SKILL_BOILING_POINT_INTERMOLECULAR_FORCES": 0.76,
+  "SKILL_CARBON_DIOXIDE_LIMEWATER_TEST": 0.84,
+  "SKILL_ELECTRODE_REDOX_REACTIONS": 0.71,
+  "SKILL_EXPERIMENTAL_CONTROLS": 0.74,
+  "SKILL_HUMAN_ANAEROBIC_RESPIRATION": 0.77,
+  "SKILL_NUTRITION_ASSIMILATION_DEFINITIONS": 0.77,
+  "SKILL_PETROLEUM_FRACTIONS": 0.76,
+  "SKILL_PHOTOSYNTHESIS_LIMITING_REQUIREMENTS": 0.76,
+  "SKILL_REDOX_ELECTRON_TRANSFER": 0.91,
+  "SKILL_YEAST_FERMENTATION_GAS_TEST": 0.76,
+  "u1.l1.o1.sc_density": 0.82,
+  "u1.l2.o1.sc_atomic_num": 0.81,
+  "u1.l2.o1.sc_config": 0.73,
+  "u2.l1.o1.sc_pe_ke": 0.77,
+  "u2.l2.o1.sc_conservation": 0.76,
+  "u2.l3.o1.sc_heat_transfer": 0.81,
+  "u3.l1.o1.sc_taxonomy": 0.86,
+  "u3.l2.o1.sc_adaptation": 0.79
+ },
+ "diagnoses": [
+  {
+   "type": "language",
+   "severity": "moderate",
+   "target_delta": -0.28,
+   "rule": "ci",
+   "mean": -0.1668,
+   "std": 0.0673
+  },
+  {
+   "type": "impulsiveness",
+   "severity": "moderate",
+   "target_value": 0.5,
+   "rule": "threshold",
+   "threshold": 0.33
+  }
+ ],
+ "non_diagnosed_targets": {
+  "working_memory": -0.05,
+  "processing_speed": 0.0,
+  "flexibility": 0.0,
+  "attention_span": 4.0,
+  "reasoning": -0.05,
+  "stress": 1.0
+ },
+ "behavioral_noise": {
+  "guess": 0.25,
+  "slip": 0.05
+ },
+ "content_gaps": {
+  "knowledge_absence": [],
+  "weak_prior_knowledge": [],
+  "gap_concept": []
+ },
+ "effects": {
+  "language": {
+   "extra_error": 0.3,
+   "on": "language_challenging tag"
+  },
+  "impulsiveness": {
+   "rush_probability": 0.3,
+   "time_multiplier": 0.4
+  }
+ },
+ "expected": {
+  "diagnoses": [
+   "impulsiveness",
+   "language"
+  ],
+  "engine_also_flags": {
+   "processing_speed": "time-pressure overlaps the questions this profile misses (fires in 56% of calibration runs)",
+   "attention_span": "attention_span tracks overall accuracy (mean run between errors); this profile's extra errors put it past the population mean (fires in 100% of calibration runs)",
+   "reasoning": "reasoning_level comes from Bloom level and logical steps; the questions this profile misses are mostly high-Bloom ones (fires in 88% of calibration runs)"
+  },
+  "xfail": {},
+  "calibration": {
+   "seeds": 16,
+   "matches": 20,
+   "error_rate": 0.449,
+   "fired": {
+    "attention_span": 1.0,
+    "flexibility": 0.1875,
+    "impulsiveness": 1.0,
+    "language": 0.875,
+    "processing_speed": 0.5625,
+    "reasoning": 0.875,
+    "working_memory": 0.1875
+   },
+   "mean_metrics": {
+    "language": -0.294,
+    "working_memory": -0.11,
+    "processing_speed": -0.121,
+    "flexibility": 0.023,
+    "attention": 2.155,
+    "reasoning": -0.362,
+    "frustration": -0.134,
+    "stress_ratio": 0.968,
+    "impulse_error_rate": 0.57
+   },
+   "bkt_mae": 0.44
+  }
+ }
+}

@@ -26,8 +26,12 @@ jobs:
   deploy:
     name: Deploy production container
     needs: tests
-    # only the production branch deploys, also when started by hand
-    if: github.ref == 'refs/heads/production'
+    # only the production branch deploys, also when started by hand, and only
+    # once the production setup is done: set the repo variable
+    # PROD_DEPLOY_ENABLED=true after DNS, the database and the environment's
+    # reviewers are in place. Until then a push to production runs the tests
+    # and skips this job.
+    if: github.ref == 'refs/heads/production' && vars.PROD_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     # GitHub holds this job until a required reviewer approves it
     environment: production

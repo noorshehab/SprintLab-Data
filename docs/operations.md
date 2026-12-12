@@ -64,6 +64,7 @@ runs when started from the `production` branch.
 
 | Name | Kind | Notes |
 |---|---|---|
+| `PROD_DEPLOY_ENABLED` | variable | Set to `true` once the rows below, DNS and the environment's reviewers are in place. Until then a push to `production` runs the tests and skips the deploy. |
 | `PROD_DOMAIN` | variable | Required; the deploy fails fast if unset. DNS must point at the VM before the first deploy (certbot). |
 | `PROD_DB_NAME` | variable | Required; refused if equal to `DEV_DB_NAME`. |
 | `PROD_DB_PASSWORD` | secret | Optional; falls back to `DB_PASSWORD`. |

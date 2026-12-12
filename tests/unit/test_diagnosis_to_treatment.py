@@ -47,6 +47,26 @@ def test_short_attention_span_gets_a_stronger_than_mild_treatment():
     assert creep < TREATMENT_LEVELS['attention_span'][BAND_MILD]
 
 
+def test_working_memory_is_diagnosed_from_stored_cognitive_load():
+    """The engine's frame must expose cognitive_load (from the stored
+    cognitive_load_index) or the working-memory metric is always NaN."""
+    ds = Data_Service(repository=InMemoryRepository())
+    ds.add_student('S1')
+    for i in range(100):
+        load = 5 if i % 4 == 0 else 1 + i % 3
+        ds.add_question(q_id=f'q{i}', skill_cluster_id='KC-1', unit_id='U1',
+                        cognitive_load_index=load, reasoning_level='Q2',
+                        language_level='Q2')
+    ds.update_responses('S1', [
+        ('m1', '', f'q{i}', 1, i % 4 == 0, False, 20.0, 0, 0, None)
+        for i in range(100)])
+
+    result = behavioral_diagnosis_engine(ds).diagnose_student('S1')
+
+    assert result['working_memory'] == pytest.approx(-1.0)
+    assert 'working_memory' in result['diagnoses']
+
+
 @pytest.mark.parametrize('diagnosis_id', sorted(TREATMENT_LEVELS))
 def test_every_diagnosed_delta_scores_some_severity(diagnosis_id):
     """A delta just inside the diagnosis rule must not land at zero severity

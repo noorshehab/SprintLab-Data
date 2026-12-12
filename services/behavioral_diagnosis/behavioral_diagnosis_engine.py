@@ -83,6 +83,12 @@ class behavioral_diagnosis_engine:
             row['response_time'] = response_time
             row['time_pressure_flag'] = bool(
                 getattr(question, 'time_pressure_flag', False))
+            # working_memory_delta reads `cognitive_load`; get_atts() only
+            # carries `cognitive_load_index` (what MySQL stores), so without
+            # this the working-memory metric was always NaN
+            load = row.get('cognitive_load_index')
+            row['cognitive_load'] = load if load is not None else getattr(
+                question, 'cognitive_load', None)
             row['stress_triggers'] = stress_triggers
             row['timestamps'] = i
             row['atag'] = atags[0] if atags else None

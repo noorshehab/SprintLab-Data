@@ -45,7 +45,8 @@ def _pipeline_with_treatments(treatments):
         s.upsert_treatment(diagnosis_id, attribute, operator, value)
     for q_id, unit, difficulty, cluster, lesson in QUESTIONS:
         ds.add_question(q_id=q_id, skill_cluster_id=cluster, lesson_id=lesson,
-                        unit_id=unit, difficulty_level=difficulty, p_g=0.1)
+                        unit_id=unit, difficulty_level=difficulty, p_g=0.1,
+                        options=_options(q_id))
     match = Match_Service(Question_Selection_Service(ContextualBandit(), ds), ds)
     return match
 
@@ -283,3 +284,10 @@ def test_ordering_never_drops_questions(treatments):
     match = _pipeline_with_treatments(treatments)
     result, _, _ = match.set_match('S_order')
     assert sorted(_ids(result)) == sorted(q[0] for q in QUESTIONS)
+
+
+def _options(q_id):
+    """Two answer options, one correct: the selection serves only questions
+    it can grade."""
+    return [{'option_id': f'{q_id}-A', 'content': 'A', 'is_correct': True},
+            {'option_id': f'{q_id}-B', 'content': 'B', 'is_correct': False}]

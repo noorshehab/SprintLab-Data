@@ -5,7 +5,7 @@ failed is kept in the docstring.
 """
 import pytest
 
-from scripts.runthrough import normalize_base_url
+from scripts.runthrough import decide, normalize_base_url, question_bank_problem
 from scripts.simulate.offline import build_analytics
 from scripts.simulate.play import load_question_set
 from services.Entities import Question
@@ -141,3 +141,43 @@ def test_runthrough_base_url_tolerates_ci_variable_forms(raw):
     """The staging run-through failed: API_BASE_URL had no scheme and a
     trailing CRLF ('unknown url type')."""
     assert normalize_base_url(raw) == 'https://learning-intelligence-staging-api.noxed.tech'
+
+
+class _FakeApi:
+    def __init__(self, questions):
+        self.questions = questions
+
+    def get(self, path, **kw):
+        assert path == '/questions' and kw['body'] == {'allQs': 'True'}
+        return {'Questions': self.questions}
+
+
+def test_runthrough_refuses_a_question_bank_without_options():
+    """Staging's bank held only unit-test fixture questions with no options:
+    every answer counted as correct and 110 answers produced no diagnosis."""
+    bare = [{'id': f'q{i}', 'options': []} for i in range(27)]
+    problem = question_bank_problem(_FakeApi(bare))
+    assert problem and '27 questions, 0 with answer options' in problem
+    playable = [{'id': f'q{i}', 'options': [{'option_id': 'a', 'is_correct': True},
+                                            {'option_id': 'b', 'is_correct': False}]}
+                for i in range(10)]
+    assert question_bank_problem(_FakeApi(playable + bare)) is None
+
+
+def test_runthrough_attention_student_fades_within_each_match():
+    """The run-through's attention student used to miss every other question
+    (a uniformly weak student), which the per-match attention measure rightly
+    does not flag. It now fades over the last questions of each match."""
+    import random
+    from services.behavioral_diagnosis import behavioral_diagnosis as bd
+    import pandas as pd
+    rng = random.Random(0)
+    errors = [int(decide('attention', m * 10 + p, {}, rng, p, 10).wrong)
+              for m in range(20) for p in range(10)]
+    early = sum(e for i, e in enumerate(errors) if i % 10 < 7) / 140
+    late = sum(e for i, e in enumerate(errors) if i % 10 >= 7) / 60
+    assert late > early + 0.4
+    value = bd.attention(pd.DataFrame({'error': errors, 'match_id': [i // 10 for i in range(200)],
+                                       'timestamps': range(200)}))
+    row = bd.DEFAULT_PARAMETERS['attention_span']
+    assert bd.CI(value, row['mean'], row['std'], row['sample_size'])

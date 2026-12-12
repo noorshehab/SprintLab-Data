@@ -23,8 +23,15 @@ env:
   OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
 
 jobs:
+  tests:
+    name: Test suite
+    # unit + API + real-MySQL tests (throwaway container); a failure here
+    # stops the deploy below
+    uses: ./.github/workflows/tests.yml
+
   deploy:
     name: Deploy dev container
+    needs: tests
     runs-on: ubuntu-latest
     steps:
       - name: Deploy over SSH
@@ -247,17 +254,23 @@ jobs:
             fi
             echo "HTTPS health check passed for https://$DOMAIN"
 
-  test:
-    name: Server tests (stub)
+  runthrough:
+    name: Run-through against staging
     needs: deploy
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Run tests against deployed server
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      # plays a few synthetic students (ids rt-<timestamp>-...) through real
+      # matches on staging and checks diagnoses, treatments and hints;
+      # it only adds data, never deletes
+      - name: Run scripts/runthrough.py
         env:
           API_BASE_URL: ${{ vars.DEV_API_BASE_URL || vars.API_BASE_URL || 'https://learning-intelligence-staging-api.noxed.tech' }}
         run: |
-          echo "Testing against $API_BASE_URL"
-          echo "Test step is a stub. Replace with your test script."
-          # ./scripts/test.sh
+          python scripts/runthrough.py --base-url "$API_BASE_URL" \
+            --students 3 --profiles stress,impulsive,attention --answers 110

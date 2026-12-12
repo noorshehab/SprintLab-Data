@@ -6,6 +6,70 @@ except ImportError:  # direct script execution
     from db_config import DBConfig, add_arguments, config_from_namespace
 
 
+# Columns the current code reads from DiagnosticThresholds. Tables created by
+# the original schema only had Threshold (NOT NULL) and none of these, and
+# CREATE TABLE IF NOT EXISTS leaves such tables untouched.
+DIAGNOSTIC_THRESHOLD_COLUMNS = [
+    ("Mean", "FLOAT NULL", "DiagnosisName"),
+    ("Std", "FLOAT NULL", "Mean"),
+    ("SampleSize", "INT NULL", "Std"),
+    ("TestType", "VARCHAR(16) NOT NULL DEFAULT 'ci'", "Threshold"),
+]
+
+
+def diagnostic_threshold_upgrades(columns: dict[str, str],
+                                  indexed_columns: set[str]) -> list[str]:
+    """ALTER statements that bring an existing DiagnosticThresholds table up
+    to the current schema. `columns` maps column name -> IS_NULLABLE.
+
+    Only adds columns, relaxes Threshold to NULL (CI rows store no
+    threshold) and adds the DiagnosisID index; never drops anything.
+    Old rows get TestType 'threshold', since a NOT NULL Threshold was the
+    only test they could describe.
+    """
+    statements = []
+    had_test_type = "TestType" in columns
+    for name, ddl, after in DIAGNOSTIC_THRESHOLD_COLUMNS:
+        if name not in columns:
+            statements.append(
+                f"ALTER TABLE `DiagnosticThresholds` ADD COLUMN `{name}` {ddl} AFTER `{after}`;")
+    if columns.get("Threshold") == "NO":
+        statements.append(
+            "ALTER TABLE `DiagnosticThresholds` MODIFY COLUMN `Threshold` FLOAT NULL;")
+    if not had_test_type and "Threshold" in columns:
+        statements.append(
+            "UPDATE `DiagnosticThresholds` SET `TestType` = 'threshold' "
+            "WHERE `Threshold` IS NOT NULL AND `Mean` IS NULL;")
+    if "DiagnosisID" not in indexed_columns:
+        statements.append(
+            "ALTER TABLE `DiagnosticThresholds` "
+            "ADD INDEX `idx_diagthresh_diagnosisid` (`DiagnosisID`);")
+    return statements
+
+
+def _upgrade_diagnostic_thresholds(cursor, db_name: str) -> None:
+    cursor.execute(
+        """
+        SELECT COLUMN_NAME, IS_NULLABLE FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = %s AND TABLE_NAME = 'DiagnosticThresholds';
+        """,
+        (db_name,),
+    )
+    columns = {row["COLUMN_NAME"]: row["IS_NULLABLE"] for row in cursor.fetchall()}
+    cursor.execute(
+        """
+        SELECT COLUMN_NAME FROM information_schema.STATISTICS
+        WHERE TABLE_SCHEMA = %s AND TABLE_NAME = 'DiagnosticThresholds'
+          AND SEQ_IN_INDEX = 1;
+        """,
+        (db_name,),
+    )
+    indexed = {row["COLUMN_NAME"] for row in cursor.fetchall()}
+    for statement in diagnostic_threshold_upgrades(columns, indexed):
+        print(f"Upgrading DiagnosticThresholds: {statement}")
+        cursor.execute(statement)
+
+
 def run_migration(host: str | None = None, user: str | None = None,
                   password: str | None = None, port: int | str | None = None,
                   db_name: str | None = None):
@@ -383,6 +447,9 @@ def run_migration(host: str | None = None, user: str | None = None,
             for table_name, query in table_queries:
                 print(f"Creating table `{table_name}`...")
                 cursor.execute(query)
+                if table_name == "DiagnosticThresholds":
+                    # before pre_hints, whose FK needs the DiagnosisID index
+                    _upgrade_diagnostic_thresholds(cursor, db_name)
 
             # Bring pre-existing QuestionDiagnostics tables in line with the
             # current schema (CREATE TABLE IF NOT EXISTS is a no-op for them).

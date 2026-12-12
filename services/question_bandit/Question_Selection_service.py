@@ -72,23 +72,46 @@ class Question_Selection_Service:
         parameters = self._unwrap_treatments(treatments, diagnoses)
         general, by_skill = self._split_conditions(parameters)
 
-        base = self.data_service.query(general) or {}
+        base = self._gradable(self.data_service.query(general))
         candidates = {qid: q for qid, q in base.items()
                       if not self._question_skills(q) & set(by_skill)}
         for skill_id, conditions in by_skill.items():
-            candidates.update(self.data_service.query(general + conditions) or {})
+            candidates.update(self._gradable(self.data_service.query(general + conditions)))
 
         relaxed = None
         if not candidates and base:
             relaxed, candidates = 'content-gap constraints', base
         if not candidates and parameters:
-            relaxed, candidates = 'all constraints', self.data_service.query([]) or {}
+            relaxed, candidates = 'all constraints', self._gradable(self.data_service.query([]))
         if relaxed:
             log.warning("no candidate questions matched; relaxed %s | context=%s conditions=%s",
                         relaxed, context_id, parameters)
         log.info("get_candidate_questions | context=%s conditions=%d gap_skills=%d matches=%d",
                  context_id, len(parameters), len(by_skill), len(candidates))
         return candidates
+
+    @staticmethod
+    def is_gradable(question) -> bool:
+        """A question the server can mark right or wrong: it has answer
+        options and, for multiple choice / true-false, a correct one. Without
+        that every answer is stored as correct, which reads as mastery gains
+        (the bandit then favours the question) and hides real errors from
+        the behavioral diagnosis."""
+        options = getattr(question, 'options', None) or []
+        if not options:
+            return False
+        kind = str(getattr(question, 'question_type', '') or 'mcq').strip().lower()
+        if kind in ('mcq', 'true_false'):
+            return any(getattr(o, 'is_correct', False) for o in options)
+        return True
+
+    def _gradable(self, questions) -> dict:
+        questions = questions or {}
+        kept = {qid: q for qid, q in questions.items() if self.is_gradable(q)}
+        if len(kept) < len(questions):
+            log.info("skipped %d question(s) that cannot be graded (no options / no correct option)",
+                     len(questions) - len(kept))
+        return kept
 
     @staticmethod
     def _split_conditions(parameters: list[dict]) -> tuple[list[dict], dict[str, list[dict]]]:

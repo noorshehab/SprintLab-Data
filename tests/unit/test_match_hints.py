@@ -113,7 +113,7 @@ def test_set_match_wires_per_question_hints_and_stress_feedback():
     for qid, cluster in [('qA', 'KC-1'), ('qB', 'KC-1'), ('qC', 'KC-1'),
                          ('qD', 'KC-2'), ('qE', 'KC-2'), ('qF', 'KC-2')]:
         ds.add_question(q_id=qid, skill_cluster_id=cluster, unit_id='U1',
-                        difficulty_level=0.5, p_g=0.1)
+                        difficulty_level=0.5, p_g=0.1, options=_options(qid))
     ds.add_diagnosis('S1', ['flexibility', 'stress'])
     for hint in ALL_HINTS:
         ds.add_pre_hint(hint)
@@ -155,3 +155,10 @@ def test_threshold_seed_skips_unchanged_current_row():
     assert seed._matches_current(current, values)
     assert not seed._matches_current([{**current[0], 'Threshold': 3.0}], values)
     assert not seed._matches_current([], values)
+
+
+def _options(q_id):
+    """Two answer options, one correct: the selection serves only questions
+    it can grade."""
+    return [{'option_id': f'{q_id}-A', 'content': 'A', 'is_correct': True},
+            {'option_id': f'{q_id}-B', 'content': 'B', 'is_correct': False}]

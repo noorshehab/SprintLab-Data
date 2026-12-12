@@ -1,0 +1,24 @@
+# Build context for the API image (Dockerfile: COPY . .). The image only
+# needs server/, services/ and requirements/. Patterns are relative to the
+# repo root and match there only: "scripts" excludes the top-level scripts/
+# (run-through, simulator) but NOT services/storage/scripts/ (migrations and
+# seeds the deploy runs inside the image).
+.git
+.gitignore
+.github
+.env
+.env.*
+.venv
+.venv_linux
+.pytest_cache
+**/__pycache__
+**/*.pyc
+logs
+mlflow
+demo
+scripts
+ML
+experiments
+notebooks
+docs
+tests

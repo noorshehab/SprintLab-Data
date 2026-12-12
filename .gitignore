@@ -54,8 +54,7 @@ pip-delete-this-directory.txt
 *.sqlite3
 *.mongodb
 
-# Docker
-.dockerignore
+# Docker (.dockerignore is tracked: the deploy builds from a fresh clone)
 docker-compose.override.yml
 *.pid
 

@@ -1,0 +1,2371 @@
+{
+ "description": "Preliminary test set: the 7 tagged example questions (text-only stems) plus the 20-question Egypt G7 Term 1 pack. Questions is posted as-is to POST /questions/batch; curriculum goes to the /curriculum routes first.",
+ "curriculum": {
+  "units": [
+   {
+    "unit_id": "UNIT_RESPIRATION",
+    "language": "en",
+    "curriculum": "IGCSE",
+    "grade": "10",
+    "unit_name": "UNIT_RESPIRATION"
+   },
+   {
+    "unit_id": "UNIT_ORGANIC_CHEMISTRY",
+    "language": "en",
+    "curriculum": "IGCSE",
+    "grade": "10",
+    "unit_name": "UNIT_ORGANIC_CHEMISTRY"
+   },
+   {
+    "unit_id": "UNIT_PLANT_NUTRITION",
+    "language": "en",
+    "curriculum": "IGCSE",
+    "grade": "10",
+    "unit_name": "UNIT_PLANT_NUTRITION"
+   },
+   {
+    "unit_id": "UNIT_HUMAN_NUTRITION",
+    "language": "en",
+    "curriculum": "IGCSE",
+    "grade": "10",
+    "unit_name": "UNIT_HUMAN_NUTRITION"
+   },
+   {
+    "unit_id": "UNIT_ELECTROCHEMISTRY",
+    "language": "en",
+    "curriculum": "IGCSE",
+    "grade": "10",
+    "unit_name": "UNIT_ELECTROCHEMISTRY"
+   },
+   {
+    "unit_id": "u1",
+    "language": "en",
+    "curriculum": "EG",
+    "grade": "7",
+    "unit_name": "u1"
+   },
+   {
+    "unit_id": "u2",
+    "language": "en",
+    "curriculum": "EG",
+    "grade": "7",
+    "unit_name": "u2"
+   },
+   {
+    "unit_id": "u3",
+    "language": "en",
+    "curriculum": "EG",
+    "grade": "7",
+    "unit_name": "u3"
+   }
+  ],
+  "lessons": [
+   {
+    "lesson_id": "LESSON_ANAEROBIC_RESPIRATION_YEAST",
+    "unit_id": "UNIT_RESPIRATION",
+    "lesson_name": "LESSON_ANAEROBIC_RESPIRATION_YEAST"
+   },
+   {
+    "lesson_id": "LESSON_FRACTIONAL_DISTILLATION",
+    "unit_id": "UNIT_ORGANIC_CHEMISTRY",
+    "lesson_name": "LESSON_FRACTIONAL_DISTILLATION"
+   },
+   {
+    "lesson_id": "LESSON_PHOTOSYNTHESIS_INVESTIGATIONS",
+    "unit_id": "UNIT_PLANT_NUTRITION",
+    "lesson_name": "LESSON_PHOTOSYNTHESIS_INVESTIGATIONS"
+   },
+   {
+    "lesson_id": "LESSON_CHEMICAL_DIGESTION_BILE",
+    "unit_id": "UNIT_HUMAN_NUTRITION",
+    "lesson_name": "LESSON_CHEMICAL_DIGESTION_BILE"
+   },
+   {
+    "lesson_id": "LESSON_ELECTROLYSIS_PRINCIPLES",
+    "unit_id": "UNIT_ELECTROCHEMISTRY",
+    "lesson_name": "LESSON_ELECTROLYSIS_PRINCIPLES"
+   },
+   {
+    "lesson_id": "LESSON_ANAEROBIC_RESPIRATION_MUSCLES",
+    "unit_id": "UNIT_RESPIRATION",
+    "lesson_name": "LESSON_ANAEROBIC_RESPIRATION_MUSCLES"
+   },
+   {
+    "lesson_id": "LESSON_ANAEROBIC_RESPIRATION_MICROBES",
+    "unit_id": "UNIT_RESPIRATION",
+    "lesson_name": "LESSON_ANAEROBIC_RESPIRATION_MICROBES"
+   },
+   {
+    "lesson_id": "u1.l1",
+    "unit_id": "u1",
+    "lesson_name": "u1.l1"
+   },
+   {
+    "lesson_id": "u1.l2",
+    "unit_id": "u1",
+    "lesson_name": "u1.l2"
+   },
+   {
+    "lesson_id": "u2.l1",
+    "unit_id": "u2",
+    "lesson_name": "u2.l1"
+   },
+   {
+    "lesson_id": "u2.l2",
+    "unit_id": "u2",
+    "lesson_name": "u2.l2"
+   },
+   {
+    "lesson_id": "u2.l3",
+    "unit_id": "u2",
+    "lesson_name": "u2.l3"
+   },
+   {
+    "lesson_id": "u3.l1",
+    "unit_id": "u3",
+    "lesson_name": "u3.l1"
+   },
+   {
+    "lesson_id": "u3.l2",
+    "unit_id": "u3",
+    "lesson_name": "u3.l2"
+   }
+  ],
+  "objectives": [
+   {
+    "learning_objective_id": "LESSON_ANAEROBIC_RESPIRATION_YEAST_O1",
+    "lesson_id": "LESSON_ANAEROBIC_RESPIRATION_YEAST"
+   },
+   {
+    "learning_objective_id": "LESSON_FRACTIONAL_DISTILLATION_O1",
+    "lesson_id": "LESSON_FRACTIONAL_DISTILLATION"
+   },
+   {
+    "learning_objective_id": "LESSON_PHOTOSYNTHESIS_INVESTIGATIONS_O1",
+    "lesson_id": "LESSON_PHOTOSYNTHESIS_INVESTIGATIONS"
+   },
+   {
+    "learning_objective_id": "LESSON_CHEMICAL_DIGESTION_BILE_O1",
+    "lesson_id": "LESSON_CHEMICAL_DIGESTION_BILE"
+   },
+   {
+    "learning_objective_id": "LESSON_ELECTROLYSIS_PRINCIPLES_O1",
+    "lesson_id": "LESSON_ELECTROLYSIS_PRINCIPLES"
+   },
+   {
+    "learning_objective_id": "LESSON_ANAEROBIC_RESPIRATION_MUSCLES_O1",
+    "lesson_id": "LESSON_ANAEROBIC_RESPIRATION_MUSCLES"
+   },
+   {
+    "learning_objective_id": "LESSON_ANAEROBIC_RESPIRATION_MICROBES_O1",
+    "lesson_id": "LESSON_ANAEROBIC_RESPIRATION_MICROBES"
+   },
+   {
+    "learning_objective_id": "u1.l1.o1",
+    "lesson_id": "u1.l1"
+   },
+   {
+    "learning_objective_id": "u1.l2.o1",
+    "lesson_id": "u1.l2"
+   },
+   {
+    "learning_objective_id": "u2.l1.o1",
+    "lesson_id": "u2.l1"
+   },
+   {
+    "learning_objective_id": "u2.l2.o1",
+    "lesson_id": "u2.l2"
+   },
+   {
+    "learning_objective_id": "u2.l3.o1",
+    "lesson_id": "u2.l3"
+   },
+   {
+    "learning_objective_id": "u3.l1.o1",
+    "lesson_id": "u3.l1"
+   },
+   {
+    "learning_objective_id": "u3.l2.o1",
+    "lesson_id": "u3.l2"
+   }
+  ],
+  "skills": [
+   {
+    "skill_cluster_id": "SKILL_YEAST_FERMENTATION_GAS_TEST",
+    "lesson_id": "LESSON_ANAEROBIC_RESPIRATION_YEAST",
+    "unit_id": "UNIT_RESPIRATION",
+    "learning_objective_id": "LESSON_ANAEROBIC_RESPIRATION_YEAST_O1",
+    "skill_cluster_content": "SKILL_YEAST_FERMENTATION_GAS_TEST"
+   },
+   {
+    "skill_cluster_id": "SKILL_PETROLEUM_FRACTIONS",
+    "lesson_id": "LESSON_FRACTIONAL_DISTILLATION",
+    "unit_id": "UNIT_ORGANIC_CHEMISTRY",
+    "learning_objective_id": "LESSON_FRACTIONAL_DISTILLATION_O1",
+    "skill_cluster_content": "SKILL_PETROLEUM_FRACTIONS"
+   },
+   {
+    "skill_cluster_id": "SKILL_PHOTOSYNTHESIS_LIMITING_REQUIREMENTS",
+    "lesson_id": "LESSON_PHOTOSYNTHESIS_INVESTIGATIONS",
+    "unit_id": "UNIT_PLANT_NUTRITION",
+    "learning_objective_id": "LESSON_PHOTOSYNTHESIS_INVESTIGATIONS_O1",
+    "skill_cluster_content": "SKILL_PHOTOSYNTHESIS_LIMITING_REQUIREMENTS"
+   },
+   {
+    "skill_cluster_id": "SKILL_BILE_AND_PH_NEUTRALISATION",
+    "lesson_id": "LESSON_CHEMICAL_DIGESTION_BILE",
+    "unit_id": "UNIT_HUMAN_NUTRITION",
+    "learning_objective_id": "LESSON_CHEMICAL_DIGESTION_BILE_O1",
+    "skill_cluster_content": "SKILL_BILE_AND_PH_NEUTRALISATION"
+   },
+   {
+    "skill_cluster_id": "SKILL_ELECTRODE_REDOX_REACTIONS",
+    "lesson_id": "LESSON_ELECTROLYSIS_PRINCIPLES",
+    "unit_id": "UNIT_ELECTROCHEMISTRY",
+    "learning_objective_id": "LESSON_ELECTROLYSIS_PRINCIPLES_O1",
+    "skill_cluster_content": "SKILL_ELECTRODE_REDOX_REACTIONS"
+   },
+   {
+    "skill_cluster_id": "SKILL_HUMAN_ANAEROBIC_RESPIRATION",
+    "lesson_id": "LESSON_ANAEROBIC_RESPIRATION_MUSCLES",
+    "unit_id": "UNIT_RESPIRATION",
+    "learning_objective_id": "LESSON_ANAEROBIC_RESPIRATION_MUSCLES_O1",
+    "skill_cluster_content": "SKILL_HUMAN_ANAEROBIC_RESPIRATION"
+   },
+   {
+    "skill_cluster_id": "SKILL_BACTERIAL_ANAEROBIC_RESPIRATION",
+    "lesson_id": "LESSON_ANAEROBIC_RESPIRATION_MICROBES",
+    "unit_id": "UNIT_RESPIRATION",
+    "learning_objective_id": "LESSON_ANAEROBIC_RESPIRATION_MICROBES_O1",
+    "skill_cluster_content": "SKILL_BACTERIAL_ANAEROBIC_RESPIRATION"
+   },
+   {
+    "skill_cluster_id": "u1.l1.o1.sc_density",
+    "lesson_id": "u1.l1",
+    "unit_id": "u1",
+    "learning_objective_id": "u1.l1.o1",
+    "skill_cluster_content": "u1.l1.o1.sc_density"
+   },
+   {
+    "skill_cluster_id": "u1.l2.o1.sc_atomic_num",
+    "lesson_id": "u1.l2",
+    "unit_id": "u1",
+    "learning_objective_id": "u1.l2.o1",
+    "skill_cluster_content": "u1.l2.o1.sc_atomic_num"
+   },
+   {
+    "skill_cluster_id": "u1.l2.o1.sc_config",
+    "lesson_id": "u1.l2",
+    "unit_id": "u1",
+    "learning_objective_id": "u1.l2.o1",
+    "skill_cluster_content": "u1.l2.o1.sc_config"
+   },
+   {
+    "skill_cluster_id": "u2.l1.o1.sc_pe_ke",
+    "lesson_id": "u2.l1",
+    "unit_id": "u2",
+    "learning_objective_id": "u2.l1.o1",
+    "skill_cluster_content": "u2.l1.o1.sc_pe_ke"
+   },
+   {
+    "skill_cluster_id": "u2.l2.o1.sc_conservation",
+    "lesson_id": "u2.l2",
+    "unit_id": "u2",
+    "learning_objective_id": "u2.l2.o1",
+    "skill_cluster_content": "u2.l2.o1.sc_conservation"
+   },
+   {
+    "skill_cluster_id": "u2.l3.o1.sc_heat_transfer",
+    "lesson_id": "u2.l3",
+    "unit_id": "u2",
+    "learning_objective_id": "u2.l3.o1",
+    "skill_cluster_content": "u2.l3.o1.sc_heat_transfer"
+   },
+   {
+    "skill_cluster_id": "u3.l1.o1.sc_taxonomy",
+    "lesson_id": "u3.l1",
+    "unit_id": "u3",
+    "learning_objective_id": "u3.l1.o1",
+    "skill_cluster_content": "u3.l1.o1.sc_taxonomy"
+   },
+   {
+    "skill_cluster_id": "u3.l2.o1.sc_adaptation",
+    "lesson_id": "u3.l2",
+    "unit_id": "u3",
+    "learning_objective_id": "u3.l2.o1",
+    "skill_cluster_content": "u3.l2.o1.sc_adaptation"
+   },
+   {
+    "skill_cluster_id": "SKILL_ACIDS_ALKALIS_NEUTRALISATION",
+    "lesson_id": "LESSON_CHEMICAL_DIGESTION_BILE",
+    "unit_id": "UNIT_HUMAN_NUTRITION",
+    "learning_objective_id": "LESSON_CHEMICAL_DIGESTION_BILE_O1",
+    "skill_cluster_content": "SKILL_ACIDS_ALKALIS_NEUTRALISATION"
+   },
+   {
+    "skill_cluster_id": "SKILL_AEROBIC_VS_ANAEROBIC_WORD_EQUATIONS",
+    "lesson_id": "LESSON_ANAEROBIC_RESPIRATION_MICROBES",
+    "unit_id": "UNIT_RESPIRATION",
+    "learning_objective_id": "LESSON_ANAEROBIC_RESPIRATION_MICROBES_O1",
+    "skill_cluster_content": "SKILL_AEROBIC_VS_ANAEROBIC_WORD_EQUATIONS"
+   },
+   {
+    "skill_cluster_id": "SKILL_BOILING_POINT_INTERMOLECULAR_FORCES",
+    "lesson_id": "LESSON_FRACTIONAL_DISTILLATION",
+    "unit_id": "UNIT_ORGANIC_CHEMISTRY",
+    "learning_objective_id": "LESSON_FRACTIONAL_DISTILLATION_O1",
+    "skill_cluster_content": "SKILL_BOILING_POINT_INTERMOLECULAR_FORCES"
+   },
+   {
+    "skill_cluster_id": "SKILL_CARBON_DIOXIDE_LIMEWATER_TEST",
+    "lesson_id": "LESSON_ANAEROBIC_RESPIRATION_YEAST",
+    "unit_id": "UNIT_RESPIRATION",
+    "learning_objective_id": "LESSON_ANAEROBIC_RESPIRATION_YEAST_O1",
+    "skill_cluster_content": "SKILL_CARBON_DIOXIDE_LIMEWATER_TEST"
+   },
+   {
+    "skill_cluster_id": "SKILL_EXPERIMENTAL_CONTROLS",
+    "lesson_id": "LESSON_PHOTOSYNTHESIS_INVESTIGATIONS",
+    "unit_id": "UNIT_PLANT_NUTRITION",
+    "learning_objective_id": "LESSON_PHOTOSYNTHESIS_INVESTIGATIONS_O1",
+    "skill_cluster_content": "SKILL_EXPERIMENTAL_CONTROLS"
+   },
+   {
+    "skill_cluster_id": "SKILL_NUTRITION_ASSIMILATION_DEFINITIONS",
+    "lesson_id": "LESSON_ANAEROBIC_RESPIRATION_MICROBES",
+    "unit_id": "UNIT_RESPIRATION",
+    "learning_objective_id": "LESSON_ANAEROBIC_RESPIRATION_MICROBES_O1",
+    "skill_cluster_content": "SKILL_NUTRITION_ASSIMILATION_DEFINITIONS"
+   },
+   {
+    "skill_cluster_id": "SKILL_REDOX_ELECTRON_TRANSFER",
+    "lesson_id": "LESSON_ELECTROLYSIS_PRINCIPLES",
+    "unit_id": "UNIT_ELECTROCHEMISTRY",
+    "learning_objective_id": "LESSON_ELECTROLYSIS_PRINCIPLES_O1",
+    "skill_cluster_content": "SKILL_REDOX_ELECTRON_TRANSFER"
+   }
+  ]
+ },
+ "prerequisites": {
+  "SKILL_ACIDS_ALKALIS_NEUTRALISATION": [
+   "SKILL_BILE_AND_PH_NEUTRALISATION"
+  ],
+  "SKILL_AEROBIC_VS_ANAEROBIC_WORD_EQUATIONS": [
+   "SKILL_BACTERIAL_ANAEROBIC_RESPIRATION",
+   "SKILL_HUMAN_ANAEROBIC_RESPIRATION"
+  ],
+  "SKILL_BOILING_POINT_INTERMOLECULAR_FORCES": [
+   "SKILL_PETROLEUM_FRACTIONS"
+  ],
+  "SKILL_CARBON_DIOXIDE_LIMEWATER_TEST": [
+   "SKILL_YEAST_FERMENTATION_GAS_TEST"
+  ],
+  "SKILL_EXPERIMENTAL_CONTROLS": [
+   "SKILL_PHOTOSYNTHESIS_LIMITING_REQUIREMENTS"
+  ],
+  "SKILL_NUTRITION_ASSIMILATION_DEFINITIONS": [
+   "SKILL_BACTERIAL_ANAEROBIC_RESPIRATION"
+  ],
+  "SKILL_REDOX_ELECTRON_TRANSFER": [
+   "SKILL_ELECTRODE_REDOX_REACTIONS"
+  ],
+  "u1.l1.o1.sc_density": [
+   "u2.l1.o1.sc_pe_ke"
+  ],
+  "u1.l2.o1.sc_atomic_num": [
+   "u1.l2.o1.sc_config"
+  ],
+  "u2.l1.o1.sc_pe_ke": [
+   "u2.l2.o1.sc_conservation"
+  ],
+  "u3.l1.o1.sc_taxonomy": [
+   "u3.l2.o1.sc_adaptation"
+  ]
+ },
+ "sim_tags": {
+  "EX_BIO_008_YEAST": {
+   "time_allowed": 55,
+   "cli": 4,
+   "language_challenging": false,
+   "language_challenge_type": null,
+   "objective_id": "LESSON_ANAEROBIC_RESPIRATION_YEAST_O1"
+  },
+  "EX_CHEM_023": {
+   "time_allowed": 45,
+   "cli": 2,
+   "language_challenging": false,
+   "language_challenge_type": null,
+   "objective_id": "LESSON_FRACTIONAL_DISTILLATION_O1"
+  },
+  "EX_BIO_007_LEAF": {
+   "time_allowed": 40,
+   "cli": 2,
+   "language_challenging": true,
+   "language_challenge_type": "Negation",
+   "objective_id": "LESSON_PHOTOSYNTHESIS_INVESTIGATIONS_O1"
+  },
+  "EX_BIO_006": {
+   "time_allowed": 30,
+   "cli": 1,
+   "language_challenging": false,
+   "language_challenge_type": null,
+   "objective_id": "LESSON_CHEMICAL_DIGESTION_BILE_O1"
+  },
+  "EX_CHEM_016": {
+   "time_allowed": 45,
+   "cli": 3,
+   "language_challenging": false,
+   "language_challenge_type": null,
+   "objective_id": "LESSON_ELECTROLYSIS_PRINCIPLES_O1"
+  },
+  "EX_BIO_007_RUN": {
+   "time_allowed": 30,
+   "cli": 1,
+   "language_challenging": false,
+   "language_challenge_type": null,
+   "objective_id": "LESSON_ANAEROBIC_RESPIRATION_MUSCLES_O1"
+  },
+  "EX_BIO_008": {
+   "time_allowed": 30,
+   "cli": 1,
+   "language_challenging": false,
+   "language_challenge_type": null,
+   "objective_id": "LESSON_ANAEROBIC_RESPIRATION_MICROBES_O1"
+  },
+  "EG7_Q01": {
+   "time_allowed": null,
+   "cli": 1,
+   "language_challenging": false,
+   "language_challenge_type": null,
+   "objective_id": "u1.l1.o1"
+  },
+  "EG7_Q02": {
+   "time_allowed": null,
+   "cli": 3,
+   "language_challenging": true,
+   "language_challenge_type": "Negation",
+   "objective_id": "u1.l1.o1"
+  },
+  "EG7_Q03": {
+   "time_allowed": null,
+   "cli": 3,
+   "language_challenging": false,
+   "language_challenge_type": null,
+   "objective_id": "u1.l1.o1"
+  },
+  "EG7_Q04": {
+   "time_allowed": null,
+   "cli": 1,
+   "language_challenging": false,
+   "language_challenge_type": null,
+   "objective_id": "u1.l2.o1"
+  },
+  "EG7_Q05": {
+   "time_allowed": null,
+   "cli": 2,
+   "language_challenging": false,
+   "language_challenge_type": null,
+   "objective_id": "u1.l2.o1"
+  },
+  "EG7_Q06": {
+   "time_allowed": null,
+   "cli": 3,
+   "language_challenging": true,
+   "language_challenge_type": "Indirect_Phrasing",
+   "objective_id": "u1.l2.o1"
+  },
+  "EG7_Q07": {
+   "time_allowed": null,
+   "cli": 2,
+   "language_challenging": false,
+   "language_challenge_type": null,
+   "objective_id": "u1.l2.o1"
+  },
+  "EG7_Q08": {
+   "time_allowed": null,
+   "cli": 4,
+   "language_challenging": true,
+   "language_challenge_type": "Indirect_Phrasing",
+   "objective_id": "u1.l2.o1"
+  },
+  "EG7_Q09": {
+   "time_allowed": null,
+   "cli": 1,
+   "language_challenging": false,
+   "language_challenge_type": null,
+   "objective_id": "u2.l1.o1"
+  },
+  "EG7_Q10": {
+   "time_allowed": null,
+   "cli": 3,
+   "language_challenging": false,
+   "language_challenge_type": null,
+   "objective_id": "u2.l1.o1"
+  },
+  "EG7_Q11": {
+   "time_allowed": null,
+   "cli": 4,
+   "language_challenging": true,
+   "language_challenge_type": "Grammatical_Complexity",
+   "objective_id": "u2.l1.o1"
+  },
+  "EG7_Q12": {
+   "time_allowed": null,
+   "cli": 1,
+   "language_challenging": false,
+   "language_challenge_type": null,
+   "objective_id": "u2.l2.o1"
+  },
+  "EG7_Q13": {
+   "time_allowed": null,
+   "cli": 3,
+   "language_challenging": true,
+   "language_challenge_type": "Indirect_Phrasing",
+   "objective_id": "u2.l2.o1"
+  },
+  "EG7_Q14": {
+   "time_allowed": null,
+   "cli": 1,
+   "language_challenging": false,
+   "language_challenge_type": null,
+   "objective_id": "u2.l3.o1"
+  },
+  "EG7_Q15": {
+   "time_allowed": null,
+   "cli": 2,
+   "language_challenging": true,
+   "language_challenge_type": "Negation",
+   "objective_id": "u2.l3.o1"
+  },
+  "EG7_Q16": {
+   "time_allowed": null,
+   "cli": 3,
+   "language_challenging": false,
+   "language_challenge_type": null,
+   "objective_id": "u2.l3.o1"
+  },
+  "EG7_Q17": {
+   "time_allowed": null,
+   "cli": 2,
+   "language_challenging": true,
+   "language_challenge_type": "Exception",
+   "objective_id": "u3.l1.o1"
+  },
+  "EG7_Q18": {
+   "time_allowed": null,
+   "cli": 3,
+   "language_challenging": true,
+   "language_challenge_type": "Uncommon_Vocabulary",
+   "objective_id": "u3.l1.o1"
+  },
+  "EG7_Q19": {
+   "time_allowed": null,
+   "cli": 2,
+   "language_challenging": false,
+   "language_challenge_type": null,
+   "objective_id": "u3.l2.o1"
+  },
+  "EG7_Q20": {
+   "time_allowed": null,
+   "cli": 3,
+   "language_challenging": true,
+   "language_challenge_type": "Negation + Indirect_Phrasing",
+   "objective_id": "u3.l2.o1"
+  }
+ },
+ "Questions": [
+  {
+   "q_id": "EX_BIO_008_YEAST",
+   "question_type": "mcq",
+   "question_text": "A student places a mixture of yeast and glucose solution in a boiling tube and covers the mixture with a layer of oil. The tube is closed with a stopper fitted with a screw clip, which is closed when the experiment starts. A delivery tube bubbles any gas produced by the yeast through limewater in a second tube. After 10 minutes, the limewater is milky. Why does the limewater go milky?",
+   "explanation": "The oil layer blocks oxygen, so yeast respires anaerobically to produce carbon dioxide, which turns limewater milky.",
+   "grade": null,
+   "subject": "science",
+   "curriculum": null,
+   "unit_id": "UNIT_RESPIRATION",
+   "lesson_id": "LESSON_ANAEROBIC_RESPIRATION_YEAST",
+   "skill_cluster_id": "SKILL_YEAST_FERMENTATION_GAS_TEST",
+   "skill_ids": [
+    "SKILL_YEAST_FERMENTATION_GAS_TEST"
+   ],
+   "tag_source": "tagged_examples",
+   "question_status": "test_set",
+   "options": [
+    {
+     "option_id": "EX_BIO_008_YEAST_A",
+     "content": "The yeast produces carbon dioxide by anaerobic respiration.",
+     "is_correct": true,
+     "display_order": 0,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EX_BIO_008_YEAST_B",
+     "content": "The yeast produces lactic acid by anaerobic respiration.",
+     "is_correct": false,
+     "display_order": 1,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false,
+     "content_gap_type": "Gap_Misconception",
+     "misconception_tag": "Confuses lactic acid production in muscles with yeast fermentation"
+    },
+    {
+     "option_id": "EX_BIO_008_YEAST_C",
+     "content": "The yeast produces carbon dioxide by photosynthesis.",
+     "is_correct": false,
+     "display_order": 2,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false,
+     "content_gap_type": "Gap_Misconception",
+     "misconception_tag": "Thinks yeast photosynthesises"
+    },
+    {
+     "option_id": "EX_BIO_008_YEAST_D",
+     "content": "The yeast produces oxygen by aerobic respiration.",
+     "is_correct": false,
+     "display_order": 3,
+     "distractor_impulsive": true,
+     "distractor_reading_trap": false,
+     "content_gap_type": "Gap_Concept"
+    }
+   ],
+   "attrs": {
+    "difficulty_level": 3,
+    "bloom_taxonomy_level": "Analyze",
+    "time_allowed": 55,
+    "theoretical_solving_time": 35,
+    "variables_count": 5,
+    "logical_steps": 3,
+    "cognitive_load_index": 4,
+    "trick_question": false,
+    "visual_dependency": false,
+    "real_world_context": false,
+    "prerequisite_concept_ids": [
+     "SKILL_CARBON_DIOXIDE_LIMEWATER_TEST"
+    ]
+   }
+  },
+  {
+   "q_id": "EX_CHEM_023",
+   "question_type": "mcq",
+   "question_text": "Gasoline and diesel oil are fractions obtained by the fractional distillation of petroleum. Which statement about the temperature at which each fraction is collected and the size of its molecules is correct?",
+   "explanation": "Gasoline has smaller molecules with weaker intermolecular forces, so it boils and condenses higher up at a lower temperature.",
+   "grade": null,
+   "subject": "science",
+   "curriculum": null,
+   "unit_id": "UNIT_ORGANIC_CHEMISTRY",
+   "lesson_id": "LESSON_FRACTIONAL_DISTILLATION",
+   "skill_cluster_id": "SKILL_PETROLEUM_FRACTIONS",
+   "skill_ids": [
+    "SKILL_PETROLEUM_FRACTIONS"
+   ],
+   "tag_source": "tagged_examples",
+   "question_status": "test_set",
+   "options": [
+    {
+     "option_id": "EX_CHEM_023_A",
+     "content": "Gasoline is collected at a higher temperature than diesel oil, and gasoline has larger molecules.",
+     "is_correct": false,
+     "display_order": 0,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false,
+     "content_gap_type": "Gap_Misconception"
+    },
+    {
+     "option_id": "EX_CHEM_023_B",
+     "content": "Gasoline is collected at a higher temperature than diesel oil, and gasoline has smaller molecules.",
+     "is_correct": false,
+     "display_order": 1,
+     "distractor_impulsive": true,
+     "distractor_reading_trap": true,
+     "content_gap_type": "Gap_Misconception"
+    },
+    {
+     "option_id": "EX_CHEM_023_C",
+     "content": "Diesel oil is collected at a higher temperature than gasoline, and diesel oil has larger molecules.",
+     "is_correct": true,
+     "display_order": 2,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EX_CHEM_023_D",
+     "content": "Diesel oil is collected at a higher temperature than gasoline, and diesel oil has smaller molecules.",
+     "is_correct": false,
+     "display_order": 3,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false,
+     "content_gap_type": "Gap_Prior",
+     "prior_skill_reference": [
+      "SKILL_BOILING_POINT_INTERMOLECULAR_FORCES"
+     ]
+    }
+   ],
+   "attrs": {
+    "difficulty_level": 2,
+    "bloom_taxonomy_level": "Understand",
+    "time_allowed": 45,
+    "theoretical_solving_time": 25,
+    "variables_count": 2,
+    "logical_steps": 2,
+    "cognitive_load_index": 2,
+    "trick_question": false,
+    "visual_dependency": false,
+    "real_world_context": false,
+    "prerequisite_concept_ids": [
+     "SKILL_BOILING_POINT_INTERMOLECULAR_FORCES"
+    ]
+   }
+  },
+  {
+   "q_id": "EX_BIO_007_LEAF",
+   "question_type": "mcq",
+   "question_text": "A variegated leaf has a green area in its centre and a white area around its edge. Which requirement for photosynthesis can be tested using this leaf but NOT using a completely green leaf?",
+   "explanation": "A variegated leaf has green chlorophyll areas and white chlorophyll-free areas, providing a built-in control to test chlorophyll.",
+   "grade": null,
+   "subject": "science",
+   "curriculum": null,
+   "unit_id": "UNIT_PLANT_NUTRITION",
+   "lesson_id": "LESSON_PHOTOSYNTHESIS_INVESTIGATIONS",
+   "skill_cluster_id": "SKILL_PHOTOSYNTHESIS_LIMITING_REQUIREMENTS",
+   "skill_ids": [
+    "SKILL_PHOTOSYNTHESIS_LIMITING_REQUIREMENTS"
+   ],
+   "tag_source": "tagged_examples",
+   "question_status": "test_set",
+   "options": [
+    {
+     "option_id": "EX_BIO_007_LEAF_A",
+     "content": "carbon dioxide",
+     "is_correct": false,
+     "display_order": 0,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": true,
+     "content_gap_type": "Gap_Concept"
+    },
+    {
+     "option_id": "EX_BIO_007_LEAF_B",
+     "content": "chlorophyll",
+     "is_correct": true,
+     "display_order": 1,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EX_BIO_007_LEAF_C",
+     "content": "light",
+     "is_correct": false,
+     "display_order": 2,
+     "distractor_impulsive": true,
+     "distractor_reading_trap": true,
+     "content_gap_type": "Gap_Misconception"
+    },
+    {
+     "option_id": "EX_BIO_007_LEAF_D",
+     "content": "water",
+     "is_correct": false,
+     "display_order": 3,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false,
+     "content_gap_type": "Gap_Absence"
+    }
+   ],
+   "attrs": {
+    "difficulty_level": 2,
+    "bloom_taxonomy_level": "Analyze",
+    "time_allowed": 40,
+    "theoretical_solving_time": 20,
+    "variables_count": 2,
+    "logical_steps": 2,
+    "cognitive_load_index": 2,
+    "trick_question": false,
+    "visual_dependency": false,
+    "real_world_context": false,
+    "prerequisite_concept_ids": [
+     "SKILL_EXPERIMENTAL_CONTROLS"
+    ]
+   }
+  },
+  {
+   "q_id": "EX_BIO_006",
+   "question_type": "mcq",
+   "question_text": "Which organ produces an alkaline mixture that neutralises gastric juices?",
+   "explanation": "The liver produces alkaline bile, which enters the small intestine to neutralise acidic gastric juice from the stomach.",
+   "grade": null,
+   "subject": "science",
+   "curriculum": null,
+   "unit_id": "UNIT_HUMAN_NUTRITION",
+   "lesson_id": "LESSON_CHEMICAL_DIGESTION_BILE",
+   "skill_cluster_id": "SKILL_BILE_AND_PH_NEUTRALISATION",
+   "skill_ids": [
+    "SKILL_BILE_AND_PH_NEUTRALISATION"
+   ],
+   "tag_source": "tagged_examples",
+   "question_status": "test_set",
+   "options": [
+    {
+     "option_id": "EX_BIO_006_A",
+     "content": "salivary glands",
+     "is_correct": false,
+     "display_order": 0,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false,
+     "content_gap_type": "Gap_Concept"
+    },
+    {
+     "option_id": "EX_BIO_006_B",
+     "content": "large intestine",
+     "is_correct": false,
+     "display_order": 1,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false,
+     "content_gap_type": "Gap_Absence"
+    },
+    {
+     "option_id": "EX_BIO_006_C",
+     "content": "liver",
+     "is_correct": true,
+     "display_order": 2,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EX_BIO_006_D",
+     "content": "stomach",
+     "is_correct": false,
+     "display_order": 3,
+     "distractor_impulsive": true,
+     "distractor_reading_trap": true,
+     "content_gap_type": "Gap_Misconception"
+    }
+   ],
+   "attrs": {
+    "difficulty_level": 1,
+    "bloom_taxonomy_level": "Remember",
+    "time_allowed": 30,
+    "theoretical_solving_time": 12,
+    "variables_count": 1,
+    "logical_steps": 1,
+    "cognitive_load_index": 1,
+    "trick_question": false,
+    "visual_dependency": false,
+    "real_world_context": false,
+    "prerequisite_concept_ids": [
+     "SKILL_ACIDS_ALKALIS_NEUTRALISATION"
+    ]
+   }
+  },
+  {
+   "q_id": "EX_CHEM_016",
+   "question_type": "mcq",
+   "question_text": "During electrolysis, reactions occur at the cathode and anode. Which statements are correct? 1: At the anode, anions gain electrons and are reduced. 2: At the anode, anions lose electrons and are oxidised. 3: At the cathode, cations gain electrons and are reduced. 4: At the cathode, cations lose electrons and are oxidised.",
+   "explanation": "At the anode, negative anions lose electrons (oxidation); at the cathode, positive cations gain electrons (reduction).",
+   "grade": null,
+   "subject": "science",
+   "curriculum": null,
+   "unit_id": "UNIT_ELECTROCHEMISTRY",
+   "lesson_id": "LESSON_ELECTROLYSIS_PRINCIPLES",
+   "skill_cluster_id": "SKILL_ELECTRODE_REDOX_REACTIONS",
+   "skill_ids": [
+    "SKILL_ELECTRODE_REDOX_REACTIONS"
+   ],
+   "tag_source": "tagged_examples",
+   "question_status": "test_set",
+   "options": [
+    {
+     "option_id": "EX_CHEM_016_A",
+     "content": "1 and 2",
+     "is_correct": false,
+     "display_order": 0,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false,
+     "content_gap_type": "Gap_Absence"
+    },
+    {
+     "option_id": "EX_CHEM_016_B",
+     "content": "1 and 4",
+     "is_correct": false,
+     "display_order": 1,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false,
+     "content_gap_type": "Gap_Misconception",
+     "misconception_tag": "Reverses oxidation and reduction"
+    },
+    {
+     "option_id": "EX_CHEM_016_C",
+     "content": "2 and 3",
+     "is_correct": true,
+     "display_order": 2,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EX_CHEM_016_D",
+     "content": "3 and 4",
+     "is_correct": false,
+     "display_order": 3,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false,
+     "content_gap_type": "Gap_Absence"
+    }
+   ],
+   "attrs": {
+    "difficulty_level": 2,
+    "bloom_taxonomy_level": "Understand",
+    "time_allowed": 45,
+    "theoretical_solving_time": 25,
+    "variables_count": 4,
+    "logical_steps": 2,
+    "cognitive_load_index": 3,
+    "trick_question": false,
+    "visual_dependency": false,
+    "real_world_context": false,
+    "prerequisite_concept_ids": [
+     "SKILL_REDOX_ELECTRON_TRANSFER"
+    ]
+   }
+  },
+  {
+   "q_id": "EX_BIO_007_RUN",
+   "question_type": "mcq",
+   "question_text": "An athlete runs as fast as possible. After 200 m, the athlete cannot continue and is breathing deeply. What accumulated in the athlete's muscles?",
+   "explanation": "During vigorous sprinting, oxygen supply cannot meet demand, so muscles respire anaerobically and accumulate lactic acid.",
+   "grade": null,
+   "subject": "science",
+   "curriculum": null,
+   "unit_id": "UNIT_RESPIRATION",
+   "lesson_id": "LESSON_ANAEROBIC_RESPIRATION_MUSCLES",
+   "skill_cluster_id": "SKILL_HUMAN_ANAEROBIC_RESPIRATION",
+   "skill_ids": [
+    "SKILL_HUMAN_ANAEROBIC_RESPIRATION"
+   ],
+   "tag_source": "tagged_examples",
+   "question_status": "test_set",
+   "options": [
+    {
+     "option_id": "EX_BIO_007_RUN_A",
+     "content": "alcohol",
+     "is_correct": false,
+     "display_order": 0,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false,
+     "content_gap_type": "Gap_Misconception"
+    },
+    {
+     "option_id": "EX_BIO_007_RUN_B",
+     "content": "carbon dioxide",
+     "is_correct": false,
+     "display_order": 1,
+     "distractor_impulsive": true,
+     "distractor_reading_trap": false,
+     "content_gap_type": "Gap_Misconception"
+    },
+    {
+     "option_id": "EX_BIO_007_RUN_C",
+     "content": "lactic acid",
+     "is_correct": true,
+     "display_order": 2,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EX_BIO_007_RUN_D",
+     "content": "water",
+     "is_correct": false,
+     "display_order": 3,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false,
+     "content_gap_type": "Gap_Prior",
+     "prior_skill_reference": [
+      "SKILL_AEROBIC_VS_ANAEROBIC_WORD_EQUATIONS"
+     ]
+    }
+   ],
+   "attrs": {
+    "difficulty_level": 1,
+    "bloom_taxonomy_level": "Apply",
+    "time_allowed": 30,
+    "theoretical_solving_time": 15,
+    "variables_count": 2,
+    "logical_steps": 1,
+    "cognitive_load_index": 1,
+    "trick_question": false,
+    "visual_dependency": false,
+    "real_world_context": false,
+    "prerequisite_concept_ids": [
+     "SKILL_AEROBIC_VS_ANAEROBIC_WORD_EQUATIONS"
+    ]
+   }
+  },
+  {
+   "q_id": "EX_BIO_008",
+   "question_type": "mcq",
+   "question_text": "Yogurt is a food made by adding bacteria to milk. The bacteria feed on sugars in the milk and produce lactic acid. The lactic acid denatures the milk protein. Which process produces the lactic acid?",
+   "explanation": "Bacteria break down milk sugars without oxygen via anaerobic respiration to release energy and produce lactic acid.",
+   "grade": null,
+   "subject": "science",
+   "curriculum": null,
+   "unit_id": "UNIT_RESPIRATION",
+   "lesson_id": "LESSON_ANAEROBIC_RESPIRATION_MICROBES",
+   "skill_cluster_id": "SKILL_BACTERIAL_ANAEROBIC_RESPIRATION",
+   "skill_ids": [
+    "SKILL_BACTERIAL_ANAEROBIC_RESPIRATION"
+   ],
+   "tag_source": "tagged_examples",
+   "question_status": "test_set",
+   "options": [
+    {
+     "option_id": "EX_BIO_008_A",
+     "content": "aerobic respiration",
+     "is_correct": false,
+     "display_order": 0,
+     "distractor_impulsive": true,
+     "distractor_reading_trap": false,
+     "content_gap_type": "Gap_Misconception"
+    },
+    {
+     "option_id": "EX_BIO_008_B",
+     "content": "anaerobic respiration",
+     "is_correct": true,
+     "display_order": 1,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EX_BIO_008_C",
+     "content": "assimilation",
+     "is_correct": false,
+     "display_order": 2,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false,
+     "content_gap_type": "Gap_Prior",
+     "prior_skill_reference": [
+      "SKILL_NUTRITION_ASSIMILATION_DEFINITIONS"
+     ]
+    },
+    {
+     "option_id": "EX_BIO_008_D",
+     "content": "decomposition",
+     "is_correct": false,
+     "display_order": 3,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false,
+     "content_gap_type": "Gap_Misconception"
+    }
+   ],
+   "attrs": {
+    "difficulty_level": 1,
+    "bloom_taxonomy_level": "Apply",
+    "time_allowed": 30,
+    "theoretical_solving_time": 15,
+    "variables_count": 1,
+    "logical_steps": 1,
+    "cognitive_load_index": 1,
+    "trick_question": false,
+    "visual_dependency": false,
+    "real_world_context": false,
+    "prerequisite_concept_ids": [
+     "SKILL_AEROBIC_VS_ANAEROBIC_WORD_EQUATIONS"
+    ]
+   }
+  },
+  {
+   "q_id": "EG7_Q01",
+   "question_type": "mcq",
+   "question_text": "What is the measuring unit of density?",
+   "explanation": "Density is mass divided by volume, so it is measured in g/cm3.",
+   "grade": 7,
+   "subject": "science",
+   "curriculum": "EG",
+   "unit_id": "u1",
+   "lesson_id": "u1.l1",
+   "skill_cluster_id": "u1.l1.o1.sc_density",
+   "skill_ids": [
+    "u1.l1.o1.sc_density"
+   ],
+   "tag_source": "egypt_g7_pack",
+   "question_status": "test_set",
+   "options": [
+    {
+     "option_id": "EG7_Q01_A",
+     "content": "g/cm3",
+     "is_correct": true,
+     "display_order": 0,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q01_B",
+     "content": "cm3",
+     "is_correct": false,
+     "display_order": 1,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q01_C",
+     "content": "g",
+     "is_correct": false,
+     "display_order": 2,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q01_D",
+     "content": "N/m2",
+     "is_correct": false,
+     "display_order": 3,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    }
+   ],
+   "attrs": {
+    "difficulty_level": 1,
+    "bloom_taxonomy_level": "Remember",
+    "time_allowed": null,
+    "theoretical_solving_time": 15,
+    "variables_count": 1,
+    "logical_steps": 1,
+    "cognitive_load_index": 1,
+    "trick_question": false,
+    "visual_dependency": false,
+    "real_world_context": false,
+    "prerequisite_concept_ids": []
+   }
+  },
+  {
+   "q_id": "EG7_Q02",
+   "question_type": "mcq",
+   "question_text": "An iron piece (mass 78g) is placed in 50 cm3 of water, raising the level to 60 cm3 (water density = 1 g/cm3). Which statement is NOT true?",
+   "explanation": "Volume = 60 - 50 = 10 cm3 and density = 78 / 10 = 7.8 g/cm3, which is more than water, so it sinks; \"It floats\" is the false statement.",
+   "grade": 7,
+   "subject": "science",
+   "curriculum": "EG",
+   "unit_id": "u1",
+   "lesson_id": "u1.l1",
+   "skill_cluster_id": "u1.l1.o1.sc_density",
+   "skill_ids": [
+    "u1.l1.o1.sc_density"
+   ],
+   "tag_source": "egypt_g7_pack",
+   "question_status": "test_set",
+   "options": [
+    {
+     "option_id": "EG7_Q02_A",
+     "content": "Volume is 10 cm3",
+     "is_correct": false,
+     "display_order": 0,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q02_B",
+     "content": "Density is 7.8 g/cm3",
+     "is_correct": false,
+     "display_order": 1,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q02_C",
+     "content": "It floats on water",
+     "is_correct": true,
+     "display_order": 2,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q02_D",
+     "content": "It sinks in water",
+     "is_correct": false,
+     "display_order": 3,
+     "distractor_impulsive": true,
+     "distractor_reading_trap": false
+    }
+   ],
+   "attrs": {
+    "difficulty_level": 3,
+    "bloom_taxonomy_level": "Apply",
+    "time_allowed": null,
+    "theoretical_solving_time": 45,
+    "variables_count": 3,
+    "logical_steps": 3,
+    "cognitive_load_index": 3,
+    "trick_question": false,
+    "visual_dependency": false,
+    "real_world_context": false,
+    "prerequisite_concept_ids": []
+   }
+  },
+  {
+   "q_id": "EG7_Q03",
+   "question_type": "mcq",
+   "question_text": "Two cubes A and B have the same mass (40g). Cube A has volume 10 cm3 and Cube B has volume 50 cm3. Which cube has the higher density and by how much?",
+   "explanation": "Cube A: 40 / 10 = 4 g/cm3; cube B: 40 / 50 = 0.8 g/cm3; A is denser by 3.2 g/cm3.",
+   "grade": 7,
+   "subject": "science",
+   "curriculum": "EG",
+   "unit_id": "u1",
+   "lesson_id": "u1.l1",
+   "skill_cluster_id": "u1.l1.o1.sc_density",
+   "skill_ids": [
+    "u1.l1.o1.sc_density"
+   ],
+   "tag_source": "egypt_g7_pack",
+   "question_status": "test_set",
+   "options": [
+    {
+     "option_id": "EG7_Q03_A",
+     "content": "Cube A by 3.2 g/cm3",
+     "is_correct": true,
+     "display_order": 0,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q03_B",
+     "content": "Cube B by 3.2 g/cm3",
+     "is_correct": false,
+     "display_order": 1,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q03_C",
+     "content": "Cube A by 40 g/cm3",
+     "is_correct": false,
+     "display_order": 2,
+     "distractor_impulsive": true,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q03_D",
+     "content": "Both have equal density",
+     "is_correct": false,
+     "display_order": 3,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    }
+   ],
+   "attrs": {
+    "difficulty_level": 3,
+    "bloom_taxonomy_level": "Analyze",
+    "time_allowed": null,
+    "theoretical_solving_time": 30,
+    "variables_count": 3,
+    "logical_steps": 4,
+    "cognitive_load_index": 3,
+    "trick_question": false,
+    "visual_dependency": false,
+    "real_world_context": false,
+    "prerequisite_concept_ids": []
+   }
+  },
+  {
+   "q_id": "EG7_Q04",
+   "question_type": "mcq",
+   "question_text": "The mass number of an atom equals the sum of ________.",
+   "explanation": "The mass number counts the particles in the nucleus: protons plus neutrons.",
+   "grade": 7,
+   "subject": "science",
+   "curriculum": "EG",
+   "unit_id": "u1",
+   "lesson_id": "u1.l2",
+   "skill_cluster_id": "u1.l2.o1.sc_atomic_num",
+   "skill_ids": [
+    "u1.l2.o1.sc_atomic_num"
+   ],
+   "tag_source": "egypt_g7_pack",
+   "question_status": "test_set",
+   "options": [
+    {
+     "option_id": "EG7_Q04_A",
+     "content": "Protons and electrons",
+     "is_correct": false,
+     "display_order": 0,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q04_B",
+     "content": "Protons and neutrons",
+     "is_correct": true,
+     "display_order": 1,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q04_C",
+     "content": "Neutrons and electrons",
+     "is_correct": false,
+     "display_order": 2,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q04_D",
+     "content": "Electrons only",
+     "is_correct": false,
+     "display_order": 3,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    }
+   ],
+   "attrs": {
+    "difficulty_level": 1,
+    "bloom_taxonomy_level": "Remember",
+    "time_allowed": null,
+    "theoretical_solving_time": 15,
+    "variables_count": 1,
+    "logical_steps": 1,
+    "cognitive_load_index": 1,
+    "trick_question": false,
+    "visual_dependency": false,
+    "real_world_context": false,
+    "prerequisite_concept_ids": []
+   }
+  },
+  {
+   "q_id": "EG7_Q05",
+   "question_type": "mcq",
+   "question_text": "The nucleus of a Sodium atom (23/11 Na) contains how many neutrons?",
+   "explanation": "Neutrons = mass number - atomic number = 23 - 11 = 12.",
+   "grade": 7,
+   "subject": "science",
+   "curriculum": "EG",
+   "unit_id": "u1",
+   "lesson_id": "u1.l2",
+   "skill_cluster_id": "u1.l2.o1.sc_atomic_num",
+   "skill_ids": [
+    "u1.l2.o1.sc_atomic_num"
+   ],
+   "tag_source": "egypt_g7_pack",
+   "question_status": "test_set",
+   "options": [
+    {
+     "option_id": "EG7_Q05_A",
+     "content": "11",
+     "is_correct": false,
+     "display_order": 0,
+     "distractor_impulsive": true,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q05_B",
+     "content": "23",
+     "is_correct": false,
+     "display_order": 1,
+     "distractor_impulsive": true,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q05_C",
+     "content": "12",
+     "is_correct": true,
+     "display_order": 2,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q05_D",
+     "content": "34",
+     "is_correct": false,
+     "display_order": 3,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    }
+   ],
+   "attrs": {
+    "difficulty_level": 2,
+    "bloom_taxonomy_level": "Apply",
+    "time_allowed": null,
+    "theoretical_solving_time": 20,
+    "variables_count": 2,
+    "logical_steps": 2,
+    "cognitive_load_index": 2,
+    "trick_question": false,
+    "visual_dependency": false,
+    "real_world_context": false,
+    "prerequisite_concept_ids": []
+   }
+  },
+  {
+   "q_id": "EG7_Q06",
+   "question_type": "mcq",
+   "question_text": "A neutral atom has 17 negatively charged particles revolving around its nucleus and 18 neutral particles inside it. What is its mass number?",
+   "explanation": "17 electrons means 17 protons in a neutral atom; mass number = 17 protons + 18 neutrons = 35.",
+   "grade": 7,
+   "subject": "science",
+   "curriculum": "EG",
+   "unit_id": "u1",
+   "lesson_id": "u1.l2",
+   "skill_cluster_id": "u1.l2.o1.sc_atomic_num",
+   "skill_ids": [
+    "u1.l2.o1.sc_atomic_num"
+   ],
+   "tag_source": "egypt_g7_pack",
+   "question_status": "test_set",
+   "options": [
+    {
+     "option_id": "EG7_Q06_A",
+     "content": "17",
+     "is_correct": false,
+     "display_order": 0,
+     "distractor_impulsive": true,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q06_B",
+     "content": "18",
+     "is_correct": false,
+     "display_order": 1,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q06_C",
+     "content": "35",
+     "is_correct": true,
+     "display_order": 2,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q06_D",
+     "content": "1",
+     "is_correct": false,
+     "display_order": 3,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    }
+   ],
+   "attrs": {
+    "difficulty_level": 3,
+    "bloom_taxonomy_level": "Evaluate",
+    "time_allowed": null,
+    "theoretical_solving_time": 40,
+    "variables_count": 3,
+    "logical_steps": 3,
+    "cognitive_load_index": 3,
+    "trick_question": false,
+    "visual_dependency": false,
+    "real_world_context": false,
+    "prerequisite_concept_ids": []
+   }
+  },
+  {
+   "q_id": "EG7_Q07",
+   "question_type": "mcq",
+   "question_text": "How many electrons occupy the M energy level in a Chlorine atom (atomic number 17)?",
+   "explanation": "Chlorine has 17 electrons: K = 2, L = 8, M = 7.",
+   "grade": 7,
+   "subject": "science",
+   "curriculum": "EG",
+   "unit_id": "u1",
+   "lesson_id": "u1.l2",
+   "skill_cluster_id": "u1.l2.o1.sc_config",
+   "skill_ids": [
+    "u1.l2.o1.sc_config"
+   ],
+   "tag_source": "egypt_g7_pack",
+   "question_status": "test_set",
+   "options": [
+    {
+     "option_id": "EG7_Q07_A",
+     "content": "2",
+     "is_correct": false,
+     "display_order": 0,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q07_B",
+     "content": "8",
+     "is_correct": false,
+     "display_order": 1,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q07_C",
+     "content": "7",
+     "is_correct": true,
+     "display_order": 2,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q07_D",
+     "content": "17",
+     "is_correct": false,
+     "display_order": 3,
+     "distractor_impulsive": true,
+     "distractor_reading_trap": false
+    }
+   ],
+   "attrs": {
+    "difficulty_level": 2,
+    "bloom_taxonomy_level": "Apply",
+    "time_allowed": null,
+    "theoretical_solving_time": 25,
+    "variables_count": 2,
+    "logical_steps": 2,
+    "cognitive_load_index": 2,
+    "trick_question": false,
+    "visual_dependency": false,
+    "real_world_context": false,
+    "prerequisite_concept_ids": [
+     "u1.l2.o1.sc_atomic_num"
+    ]
+   }
+  },
+  {
+   "q_id": "EG7_Q08",
+   "question_type": "mcq",
+   "question_text": "An element atom has 3 energy levels occupied by electrons, and its outermost level contains half the electrons of its first level (K). What is its atomic number?",
+   "explanation": "K holds 2, so the outer level holds 1: K = 2, L = 8, M = 1, giving 11 electrons and atomic number 11.",
+   "grade": 7,
+   "subject": "science",
+   "curriculum": "EG",
+   "unit_id": "u1",
+   "lesson_id": "u1.l2",
+   "skill_cluster_id": "u1.l2.o1.sc_config",
+   "skill_ids": [
+    "u1.l2.o1.sc_config"
+   ],
+   "tag_source": "egypt_g7_pack",
+   "question_status": "test_set",
+   "options": [
+    {
+     "option_id": "EG7_Q08_A",
+     "content": "11",
+     "is_correct": true,
+     "display_order": 0,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q08_B",
+     "content": "13",
+     "is_correct": false,
+     "display_order": 1,
+     "distractor_impulsive": true,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q08_C",
+     "content": "10",
+     "is_correct": false,
+     "display_order": 2,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q08_D",
+     "content": "3",
+     "is_correct": false,
+     "display_order": 3,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    }
+   ],
+   "attrs": {
+    "difficulty_level": 4,
+    "bloom_taxonomy_level": "Analyze",
+    "time_allowed": null,
+    "theoretical_solving_time": 45,
+    "variables_count": 4,
+    "logical_steps": 4,
+    "cognitive_load_index": 4,
+    "trick_question": false,
+    "visual_dependency": false,
+    "real_world_context": false,
+    "prerequisite_concept_ids": [
+     "u1.l2.o1.sc_atomic_num"
+    ]
+   }
+  },
+  {
+   "q_id": "EG7_Q09",
+   "question_type": "mcq",
+   "question_text": "Potential energy of an object increases by increasing its ________.",
+   "explanation": "Potential energy = weight x height, so it rises with weight and height.",
+   "grade": 7,
+   "subject": "science",
+   "curriculum": "EG",
+   "unit_id": "u2",
+   "lesson_id": "u2.l1",
+   "skill_cluster_id": "u2.l1.o1.sc_pe_ke",
+   "skill_ids": [
+    "u2.l1.o1.sc_pe_ke"
+   ],
+   "tag_source": "egypt_g7_pack",
+   "question_status": "test_set",
+   "options": [
+    {
+     "option_id": "EG7_Q09_A",
+     "content": "Speed only",
+     "is_correct": false,
+     "display_order": 0,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q09_B",
+     "content": "Weight and height",
+     "is_correct": true,
+     "display_order": 1,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q09_C",
+     "content": "Mass and speed",
+     "is_correct": false,
+     "display_order": 2,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q09_D",
+     "content": "Temperature",
+     "is_correct": false,
+     "display_order": 3,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    }
+   ],
+   "attrs": {
+    "difficulty_level": 1,
+    "bloom_taxonomy_level": "Remember",
+    "time_allowed": null,
+    "theoretical_solving_time": 15,
+    "variables_count": 1,
+    "logical_steps": 1,
+    "cognitive_load_index": 1,
+    "trick_question": false,
+    "visual_dependency": false,
+    "real_world_context": false,
+    "prerequisite_concept_ids": [
+     "u1.l1.o1.sc_density"
+    ]
+   }
+  },
+  {
+   "q_id": "EG7_Q10",
+   "question_type": "mcq",
+   "question_text": "An object of mass 2 kg is at a height of 5 m above the ground (g = 10 m/s2). Calculate its Potential Energy.",
+   "explanation": "PE = m x g x h = 2 x 10 x 5 = 100 J.",
+   "grade": 7,
+   "subject": "science",
+   "curriculum": "EG",
+   "unit_id": "u2",
+   "lesson_id": "u2.l1",
+   "skill_cluster_id": "u2.l1.o1.sc_pe_ke",
+   "skill_ids": [
+    "u2.l1.o1.sc_pe_ke"
+   ],
+   "tag_source": "egypt_g7_pack",
+   "question_status": "test_set",
+   "options": [
+    {
+     "option_id": "EG7_Q10_A",
+     "content": "10 J",
+     "is_correct": false,
+     "display_order": 0,
+     "distractor_impulsive": true,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q10_B",
+     "content": "100 J",
+     "is_correct": true,
+     "display_order": 1,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q10_C",
+     "content": "50 J",
+     "is_correct": false,
+     "display_order": 2,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q10_D",
+     "content": "20 J",
+     "is_correct": false,
+     "display_order": 3,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    }
+   ],
+   "attrs": {
+    "difficulty_level": 3,
+    "bloom_taxonomy_level": "Apply",
+    "time_allowed": null,
+    "theoretical_solving_time": 35,
+    "variables_count": 3,
+    "logical_steps": 4,
+    "cognitive_load_index": 3,
+    "trick_question": false,
+    "visual_dependency": false,
+    "real_world_context": false,
+    "prerequisite_concept_ids": [
+     "u1.l1.o1.sc_density"
+    ]
+   }
+  },
+  {
+   "q_id": "EG7_Q11",
+   "question_type": "mcq",
+   "question_text": "If the mass of a moving body is doubled while its velocity is reduced to half of its original value, its kinetic energy will ________.",
+   "explanation": "KE = 1/2 m v2; doubling m and halving v gives 2 x (1/2)2 = 1/2 of the original.",
+   "grade": 7,
+   "subject": "science",
+   "curriculum": "EG",
+   "unit_id": "u2",
+   "lesson_id": "u2.l1",
+   "skill_cluster_id": "u2.l1.o1.sc_pe_ke",
+   "skill_ids": [
+    "u2.l1.o1.sc_pe_ke"
+   ],
+   "tag_source": "egypt_g7_pack",
+   "question_status": "test_set",
+   "options": [
+    {
+     "option_id": "EG7_Q11_A",
+     "content": "Remain unchanged",
+     "is_correct": false,
+     "display_order": 0,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q11_B",
+     "content": "Decrease to half",
+     "is_correct": true,
+     "display_order": 1,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q11_C",
+     "content": "Double",
+     "is_correct": false,
+     "display_order": 2,
+     "distractor_impulsive": true,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q11_D",
+     "content": "Decrease to quarter",
+     "is_correct": false,
+     "display_order": 3,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    }
+   ],
+   "attrs": {
+    "difficulty_level": 4,
+    "bloom_taxonomy_level": "Analyze",
+    "time_allowed": null,
+    "theoretical_solving_time": 40,
+    "variables_count": 4,
+    "logical_steps": 5,
+    "cognitive_load_index": 4,
+    "trick_question": false,
+    "visual_dependency": false,
+    "real_world_context": false,
+    "prerequisite_concept_ids": [
+     "u1.l1.o1.sc_density"
+    ]
+   }
+  },
+  {
+   "q_id": "EG7_Q12",
+   "question_type": "mcq",
+   "question_text": "In the simple electric cell, chemical energy is converted directly into ________ energy.",
+   "explanation": "A simple electric cell turns chemical energy into electric energy.",
+   "grade": 7,
+   "subject": "science",
+   "curriculum": "EG",
+   "unit_id": "u2",
+   "lesson_id": "u2.l2",
+   "skill_cluster_id": "u2.l2.o1.sc_conservation",
+   "skill_ids": [
+    "u2.l2.o1.sc_conservation"
+   ],
+   "tag_source": "egypt_g7_pack",
+   "question_status": "test_set",
+   "options": [
+    {
+     "option_id": "EG7_Q12_A",
+     "content": "Heat",
+     "is_correct": false,
+     "display_order": 0,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q12_B",
+     "content": "Electric",
+     "is_correct": true,
+     "display_order": 1,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q12_C",
+     "content": "Mechanical",
+     "is_correct": false,
+     "display_order": 2,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q12_D",
+     "content": "Light",
+     "is_correct": false,
+     "display_order": 3,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    }
+   ],
+   "attrs": {
+    "difficulty_level": 1,
+    "bloom_taxonomy_level": "Remember",
+    "time_allowed": null,
+    "theoretical_solving_time": 15,
+    "variables_count": 1,
+    "logical_steps": 1,
+    "cognitive_load_index": 1,
+    "trick_question": false,
+    "visual_dependency": false,
+    "real_world_context": false,
+    "prerequisite_concept_ids": [
+     "u2.l1.o1.sc_pe_ke"
+    ]
+   }
+  },
+  {
+   "q_id": "EG7_Q13",
+   "question_type": "mcq",
+   "question_text": "A pendulum with mechanical energy 40 J reaches the midpoint of its oscillation where its potential energy drops to 12 J. What is its kinetic energy at that instant?",
+   "explanation": "Mechanical energy is conserved: KE = 40 - 12 = 28 J.",
+   "grade": 7,
+   "subject": "science",
+   "curriculum": "EG",
+   "unit_id": "u2",
+   "lesson_id": "u2.l2",
+   "skill_cluster_id": "u2.l2.o1.sc_conservation",
+   "skill_ids": [
+    "u2.l2.o1.sc_conservation"
+   ],
+   "tag_source": "egypt_g7_pack",
+   "question_status": "test_set",
+   "options": [
+    {
+     "option_id": "EG7_Q13_A",
+     "content": "52 J",
+     "is_correct": false,
+     "display_order": 0,
+     "distractor_impulsive": true,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q13_B",
+     "content": "28 J",
+     "is_correct": true,
+     "display_order": 1,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q13_C",
+     "content": "12 J",
+     "is_correct": false,
+     "display_order": 2,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q13_D",
+     "content": "40 J",
+     "is_correct": false,
+     "display_order": 3,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    }
+   ],
+   "attrs": {
+    "difficulty_level": 3,
+    "bloom_taxonomy_level": "Apply",
+    "time_allowed": null,
+    "theoretical_solving_time": 35,
+    "variables_count": 3,
+    "logical_steps": 3,
+    "cognitive_load_index": 3,
+    "trick_question": false,
+    "visual_dependency": false,
+    "real_world_context": false,
+    "prerequisite_concept_ids": [
+     "u2.l1.o1.sc_pe_ke"
+    ]
+   }
+  },
+  {
+   "q_id": "EG7_Q14",
+   "question_type": "mcq",
+   "question_text": "Heat transfers through solid metals primarily by ________.",
+   "explanation": "In solids heat passes from particle to particle by conduction.",
+   "grade": 7,
+   "subject": "science",
+   "curriculum": "EG",
+   "unit_id": "u2",
+   "lesson_id": "u2.l3",
+   "skill_cluster_id": "u2.l3.o1.sc_heat_transfer",
+   "skill_ids": [
+    "u2.l3.o1.sc_heat_transfer"
+   ],
+   "tag_source": "egypt_g7_pack",
+   "question_status": "test_set",
+   "options": [
+    {
+     "option_id": "EG7_Q14_A",
+     "content": "Convection",
+     "is_correct": false,
+     "display_order": 0,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q14_B",
+     "content": "Radiation",
+     "is_correct": false,
+     "display_order": 1,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q14_C",
+     "content": "Conduction",
+     "is_correct": true,
+     "display_order": 2,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q14_D",
+     "content": "Evaporation",
+     "is_correct": false,
+     "display_order": 3,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    }
+   ],
+   "attrs": {
+    "difficulty_level": 1,
+    "bloom_taxonomy_level": "Remember",
+    "time_allowed": null,
+    "theoretical_solving_time": 15,
+    "variables_count": 1,
+    "logical_steps": 1,
+    "cognitive_load_index": 1,
+    "trick_question": false,
+    "visual_dependency": false,
+    "real_world_context": false,
+    "prerequisite_concept_ids": []
+   }
+  },
+  {
+   "q_id": "EG7_Q15",
+   "question_type": "mcq",
+   "question_text": "Why is the freezer compartment placed at the top of a refrigerator? Which explanation is NOT scientifically accurate?",
+   "explanation": "The fridge is cooled by convection currents; air is a poor conductor, so \"conduction through air\" is wrong.",
+   "grade": 7,
+   "subject": "science",
+   "curriculum": "EG",
+   "unit_id": "u2",
+   "lesson_id": "u2.l3",
+   "skill_cluster_id": "u2.l3.o1.sc_heat_transfer",
+   "skill_ids": [
+    "u2.l3.o1.sc_heat_transfer"
+   ],
+   "tag_source": "egypt_g7_pack",
+   "question_status": "test_set",
+   "options": [
+    {
+     "option_id": "EG7_Q15_A",
+     "content": "Cold air has higher density and sinks",
+     "is_correct": false,
+     "display_order": 0,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q15_B",
+     "content": "Warm air rises to be cooled",
+     "is_correct": false,
+     "display_order": 1,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q15_C",
+     "content": "Heat transfers downward by conduction through air",
+     "is_correct": true,
+     "display_order": 2,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q15_D",
+     "content": "Convection currents cool the whole fridge",
+     "is_correct": false,
+     "display_order": 3,
+     "distractor_impulsive": true,
+     "distractor_reading_trap": false
+    }
+   ],
+   "attrs": {
+    "difficulty_level": 2,
+    "bloom_taxonomy_level": "Apply",
+    "time_allowed": null,
+    "theoretical_solving_time": 25,
+    "variables_count": 2,
+    "logical_steps": 2,
+    "cognitive_load_index": 2,
+    "trick_question": false,
+    "visual_dependency": false,
+    "real_world_context": false,
+    "prerequisite_concept_ids": []
+   }
+  },
+  {
+   "q_id": "EG7_Q16",
+   "question_type": "mcq",
+   "question_text": "Sun heat reaches Earth across the vacuum of space and then warms a metal car roof. Which two heat transfer methods occur in sequence?",
+   "explanation": "Only radiation crosses a vacuum; the roof then passes the heat on by conduction.",
+   "grade": 7,
+   "subject": "science",
+   "curriculum": "EG",
+   "unit_id": "u2",
+   "lesson_id": "u2.l3",
+   "skill_cluster_id": "u2.l3.o1.sc_heat_transfer",
+   "skill_ids": [
+    "u2.l3.o1.sc_heat_transfer"
+   ],
+   "tag_source": "egypt_g7_pack",
+   "question_status": "test_set",
+   "options": [
+    {
+     "option_id": "EG7_Q16_A",
+     "content": "Convection then Conduction",
+     "is_correct": false,
+     "display_order": 0,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q16_B",
+     "content": "Radiation then Conduction",
+     "is_correct": true,
+     "display_order": 1,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q16_C",
+     "content": "Conduction then Radiation",
+     "is_correct": false,
+     "display_order": 2,
+     "distractor_impulsive": true,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q16_D",
+     "content": "Radiation then Convection",
+     "is_correct": false,
+     "display_order": 3,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    }
+   ],
+   "attrs": {
+    "difficulty_level": 3,
+    "bloom_taxonomy_level": "Analyze",
+    "time_allowed": null,
+    "theoretical_solving_time": 30,
+    "variables_count": 3,
+    "logical_steps": 3,
+    "cognitive_load_index": 3,
+    "trick_question": false,
+    "visual_dependency": false,
+    "real_world_context": false,
+    "prerequisite_concept_ids": []
+   }
+  },
+  {
+   "q_id": "EG7_Q17",
+   "question_type": "mcq",
+   "question_text": "All of the following arthropods are classified as insects EXCEPT the ________.",
+   "explanation": "A scorpion is an arachnid with 4 pairs of legs; ants, bees and locusts are insects.",
+   "grade": 7,
+   "subject": "science",
+   "curriculum": "EG",
+   "unit_id": "u3",
+   "lesson_id": "u3.l1",
+   "skill_cluster_id": "u3.l1.o1.sc_taxonomy",
+   "skill_ids": [
+    "u3.l1.o1.sc_taxonomy"
+   ],
+   "tag_source": "egypt_g7_pack",
+   "question_status": "test_set",
+   "options": [
+    {
+     "option_id": "EG7_Q17_A",
+     "content": "Ant",
+     "is_correct": false,
+     "display_order": 0,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q17_B",
+     "content": "Scorpion",
+     "is_correct": true,
+     "display_order": 1,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q17_C",
+     "content": "Bee",
+     "is_correct": false,
+     "display_order": 2,
+     "distractor_impulsive": true,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q17_D",
+     "content": "Locust",
+     "is_correct": false,
+     "display_order": 3,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    }
+   ],
+   "attrs": {
+    "difficulty_level": 2,
+    "bloom_taxonomy_level": "Apply",
+    "time_allowed": null,
+    "theoretical_solving_time": 20,
+    "variables_count": 2,
+    "logical_steps": 2,
+    "cognitive_load_index": 2,
+    "trick_question": false,
+    "visual_dependency": false,
+    "real_world_context": false,
+    "prerequisite_concept_ids": []
+   }
+  },
+  {
+   "q_id": "EG7_Q18",
+   "question_type": "mcq",
+   "question_text": "Which organism belongs to edentates (toothless mammals) rather than rodents or lagomorphs?",
+   "explanation": "The armadillo is an edentate; squirrels and jerboas are rodents and the rabbit is a lagomorph.",
+   "grade": 7,
+   "subject": "science",
+   "curriculum": "EG",
+   "unit_id": "u3",
+   "lesson_id": "u3.l1",
+   "skill_cluster_id": "u3.l1.o1.sc_taxonomy",
+   "skill_ids": [
+    "u3.l1.o1.sc_taxonomy"
+   ],
+   "tag_source": "egypt_g7_pack",
+   "question_status": "test_set",
+   "options": [
+    {
+     "option_id": "EG7_Q18_A",
+     "content": "Squirrel",
+     "is_correct": false,
+     "display_order": 0,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q18_B",
+     "content": "Rabbit",
+     "is_correct": false,
+     "display_order": 1,
+     "distractor_impulsive": true,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q18_C",
+     "content": "Armadillo",
+     "is_correct": true,
+     "display_order": 2,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q18_D",
+     "content": "Jerboa",
+     "is_correct": false,
+     "display_order": 3,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    }
+   ],
+   "attrs": {
+    "difficulty_level": 3,
+    "bloom_taxonomy_level": "Analyze",
+    "time_allowed": null,
+    "theoretical_solving_time": 30,
+    "variables_count": 3,
+    "logical_steps": 3,
+    "cognitive_load_index": 3,
+    "trick_question": false,
+    "visual_dependency": false,
+    "real_world_context": false,
+    "prerequisite_concept_ids": []
+   }
+  },
+  {
+   "q_id": "EG7_Q19",
+   "question_type": "mcq",
+   "question_text": "A bird has a sharp, strong, hooked beak and four toes ending in sharp curved claws. What type of food is it adapted to eat?",
+   "explanation": "A hooked beak tears flesh and curved claws grip prey: it is a bird of prey.",
+   "grade": 7,
+   "subject": "science",
+   "curriculum": "EG",
+   "unit_id": "u3",
+   "lesson_id": "u3.l2",
+   "skill_cluster_id": "u3.l2.o1.sc_adaptation",
+   "skill_ids": [
+    "u3.l2.o1.sc_adaptation"
+   ],
+   "tag_source": "egypt_g7_pack",
+   "question_status": "test_set",
+   "options": [
+    {
+     "option_id": "EG7_Q19_A",
+     "content": "Nectar from flowers",
+     "is_correct": false,
+     "display_order": 0,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q19_B",
+     "content": "Worms from shallow water",
+     "is_correct": false,
+     "display_order": 1,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q19_C",
+     "content": "Flesh of prey",
+     "is_correct": true,
+     "display_order": 2,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q19_D",
+     "content": "Hard seeds",
+     "is_correct": false,
+     "display_order": 3,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    }
+   ],
+   "attrs": {
+    "difficulty_level": 2,
+    "bloom_taxonomy_level": "Analyze",
+    "time_allowed": null,
+    "theoretical_solving_time": 25,
+    "variables_count": 2,
+    "logical_steps": 2,
+    "cognitive_load_index": 2,
+    "trick_question": false,
+    "visual_dependency": false,
+    "real_world_context": false,
+    "prerequisite_concept_ids": [
+     "u3.l1.o1.sc_taxonomy"
+    ]
+   }
+  },
+  {
+   "q_id": "EG7_Q20",
+   "question_type": "mcq",
+   "question_text": "A stick insect rests motionless on a tree branch. Which statement does NOT correctly classify the type or purpose of its adaptation?",
+   "explanation": "The stick insect's shape and colour are a structural adaptation, so calling it behavioral is the incorrect statement.",
+   "grade": 7,
+   "subject": "science",
+   "curriculum": "EG",
+   "unit_id": "u3",
+   "lesson_id": "u3.l2",
+   "skill_cluster_id": "u3.l2.o1.sc_adaptation",
+   "skill_ids": [
+    "u3.l2.o1.sc_adaptation"
+   ],
+   "tag_source": "egypt_g7_pack",
+   "question_status": "test_set",
+   "options": [
+    {
+     "option_id": "EG7_Q20_A",
+     "content": "Structural adaptation for camouflage",
+     "is_correct": false,
+     "display_order": 0,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q20_B",
+     "content": "Behavioral adaptation to hide from predators",
+     "is_correct": true,
+     "display_order": 1,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q20_C",
+     "content": "Helps it escape detection by birds",
+     "is_correct": false,
+     "display_order": 2,
+     "distractor_impulsive": false,
+     "distractor_reading_trap": false
+    },
+    {
+     "option_id": "EG7_Q20_D",
+     "content": "Resembles the surrounding plant branches",
+     "is_correct": false,
+     "display_order": 3,
+     "distractor_impulsive": true,
+     "distractor_reading_trap": false
+    }
+   ],
+   "attrs": {
+    "difficulty_level": 3,
+    "bloom_taxonomy_level": "Evaluate",
+    "time_allowed": null,
+    "theoretical_solving_time": 35,
+    "variables_count": 3,
+    "logical_steps": 3,
+    "cognitive_load_index": 3,
+    "trick_question": false,
+    "visual_dependency": false,
+    "real_world_context": false,
+    "prerequisite_concept_ids": [
+     "u3.l1.o1.sc_taxonomy"
+    ]
+   }
+  }
+ ]
+}

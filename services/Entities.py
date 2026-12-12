@@ -277,7 +277,12 @@ class QuestionAttributes(Base):
         p_t: float = 0.0,
         p_s: float = 0.0,
         p_g: float = 0.0,
+        theoretical_time: float | None = None,
     ) -> None:
+        # theoretical_time is the API's name (QuestionAttributesIn); it used
+        # to crash batch inserts with an unexpected-keyword TypeError
+        if theoretical_time is not None and theoretical_solving_time is None:
+            theoretical_solving_time = theoretical_time
         self.difficulty_level = difficulty_level
         self.bloom_taxonomy_level = bloom_taxonomy_level
         self.population_difficulty = population_difficulty

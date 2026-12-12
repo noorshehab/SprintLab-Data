@@ -81,8 +81,10 @@ class behavioral_diagnosis_engine:
             row['response'] = response[3]
             row['error'] = int(bool(error))
             row['response_time'] = response_time
-            row['time_pressure_flag'] = bool(
-                getattr(question, 'time_pressure_flag', False))
+            # language and processing speed read these pipeline-set fields
+            row['language_challenging'] = bool(
+                getattr(question, 'language_challenging', False))
+            row['time_pressure_index'] = getattr(question, 'time_pressure_index', None)
             # working_memory_delta reads `cognitive_load`; get_atts() only
             # carries `cognitive_load_index` (what MySQL stores), so without
             # this the working-memory metric was always NaN

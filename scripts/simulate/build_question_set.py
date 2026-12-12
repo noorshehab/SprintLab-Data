@@ -44,8 +44,10 @@ def q(qid, unit, lesson, skill, text, expl, bloom, diff, cli, vars_, steps,
             'cognitive_load_index': cli, 'trick_question': False,
             'visual_dependency': False, 'real_world_context': False,
             'prerequisite_concept_ids': [prereq] if prereq else [],
+            'language_challenging': bool(lang), 'language_challenge_type': lang_type,
         },
-        # source tags the server does not store; the simulator reads them
+        # source tags as the doc gives them (the server re-derives CLI); the
+        # simulator reads them
         'sim_tags': {
             'time_allowed': t_allowed, 'cli': cli,
             'language_challenging': bool(lang), 'language_challenge_type': lang_type,

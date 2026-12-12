@@ -642,7 +642,9 @@
     "real_world_context": false,
     "prerequisite_concept_ids": [
      "SKILL_CARBON_DIOXIDE_LIMEWATER_TEST"
-    ]
+    ],
+    "language_challenging": false,
+    "language_challenge_type": null
    }
   },
   {
@@ -714,7 +716,9 @@
     "real_world_context": false,
     "prerequisite_concept_ids": [
      "SKILL_BOILING_POINT_INTERMOLECULAR_FORCES"
-    ]
+    ],
+    "language_challenging": false,
+    "language_challenge_type": null
    }
   },
   {
@@ -783,7 +787,9 @@
     "real_world_context": false,
     "prerequisite_concept_ids": [
      "SKILL_EXPERIMENTAL_CONTROLS"
-    ]
+    ],
+    "language_challenging": true,
+    "language_challenge_type": "Negation"
    }
   },
   {
@@ -852,7 +858,9 @@
     "real_world_context": false,
     "prerequisite_concept_ids": [
      "SKILL_ACIDS_ALKALIS_NEUTRALISATION"
-    ]
+    ],
+    "language_challenging": false,
+    "language_challenge_type": null
    }
   },
   {
@@ -922,7 +930,9 @@
     "real_world_context": false,
     "prerequisite_concept_ids": [
      "SKILL_REDOX_ELECTRON_TRANSFER"
-    ]
+    ],
+    "language_challenging": false,
+    "language_challenge_type": null
    }
   },
   {
@@ -994,7 +1004,9 @@
     "real_world_context": false,
     "prerequisite_concept_ids": [
      "SKILL_AEROBIC_VS_ANAEROBIC_WORD_EQUATIONS"
-    ]
+    ],
+    "language_challenging": false,
+    "language_challenge_type": null
    }
   },
   {
@@ -1066,7 +1078,9 @@
     "real_world_context": false,
     "prerequisite_concept_ids": [
      "SKILL_AEROBIC_VS_ANAEROBIC_WORD_EQUATIONS"
-    ]
+    ],
+    "language_challenging": false,
+    "language_challenge_type": null
    }
   },
   {
@@ -1130,7 +1144,9 @@
     "trick_question": false,
     "visual_dependency": false,
     "real_world_context": false,
-    "prerequisite_concept_ids": []
+    "prerequisite_concept_ids": [],
+    "language_challenging": false,
+    "language_challenge_type": null
    }
   },
   {
@@ -1194,7 +1210,9 @@
     "trick_question": false,
     "visual_dependency": false,
     "real_world_context": false,
-    "prerequisite_concept_ids": []
+    "prerequisite_concept_ids": [],
+    "language_challenging": true,
+    "language_challenge_type": "Negation"
    }
   },
   {
@@ -1258,7 +1276,9 @@
     "trick_question": false,
     "visual_dependency": false,
     "real_world_context": false,
-    "prerequisite_concept_ids": []
+    "prerequisite_concept_ids": [],
+    "language_challenging": false,
+    "language_challenge_type": null
    }
   },
   {
@@ -1322,7 +1342,9 @@
     "trick_question": false,
     "visual_dependency": false,
     "real_world_context": false,
-    "prerequisite_concept_ids": []
+    "prerequisite_concept_ids": [],
+    "language_challenging": false,
+    "language_challenge_type": null
    }
   },
   {
@@ -1386,7 +1408,9 @@
     "trick_question": false,
     "visual_dependency": false,
     "real_world_context": false,
-    "prerequisite_concept_ids": []
+    "prerequisite_concept_ids": [],
+    "language_challenging": false,
+    "language_challenge_type": null
    }
   },
   {
@@ -1450,7 +1474,9 @@
     "trick_question": false,
     "visual_dependency": false,
     "real_world_context": false,
-    "prerequisite_concept_ids": []
+    "prerequisite_concept_ids": [],
+    "language_challenging": true,
+    "language_challenge_type": "Indirect_Phrasing"
    }
   },
   {
@@ -1516,7 +1542,9 @@
     "real_world_context": false,
     "prerequisite_concept_ids": [
      "u1.l2.o1.sc_atomic_num"
-    ]
+    ],
+    "language_challenging": false,
+    "language_challenge_type": null
    }
   },
   {
@@ -1582,7 +1610,9 @@
     "real_world_context": false,
     "prerequisite_concept_ids": [
      "u1.l2.o1.sc_atomic_num"
-    ]
+    ],
+    "language_challenging": true,
+    "language_challenge_type": "Indirect_Phrasing"
    }
   },
   {
@@ -1648,7 +1678,9 @@
     "real_world_context": false,
     "prerequisite_concept_ids": [
      "u1.l1.o1.sc_density"
-    ]
+    ],
+    "language_challenging": false,
+    "language_challenge_type": null
    }
   },
   {
@@ -1714,7 +1746,9 @@
     "real_world_context": false,
     "prerequisite_concept_ids": [
      "u1.l1.o1.sc_density"
-    ]
+    ],
+    "language_challenging": false,
+    "language_challenge_type": null
    }
   },
   {
@@ -1780,7 +1814,9 @@
     "real_world_context": false,
     "prerequisite_concept_ids": [
      "u1.l1.o1.sc_density"
-    ]
+    ],
+    "language_challenging": true,
+    "language_challenge_type": "Grammatical_Complexity"
    }
   },
   {
@@ -1846,7 +1882,9 @@
     "real_world_context": false,
     "prerequisite_concept_ids": [
      "u2.l1.o1.sc_pe_ke"
-    ]
+    ],
+    "language_challenging": false,
+    "language_challenge_type": null
    }
   },
   {
@@ -1912,7 +1950,9 @@
     "real_world_context": false,
     "prerequisite_concept_ids": [
      "u2.l1.o1.sc_pe_ke"
-    ]
+    ],
+    "language_challenging": true,
+    "language_challenge_type": "Indirect_Phrasing"
    }
   },
   {
@@ -1976,7 +2016,9 @@
     "trick_question": false,
     "visual_dependency": false,
     "real_world_context": false,
-    "prerequisite_concept_ids": []
+    "prerequisite_concept_ids": [],
+    "language_challenging": false,
+    "language_challenge_type": null
    }
   },
   {
@@ -2040,7 +2082,9 @@
     "trick_question": false,
     "visual_dependency": false,
     "real_world_context": false,
-    "prerequisite_concept_ids": []
+    "prerequisite_concept_ids": [],
+    "language_challenging": true,
+    "language_challenge_type": "Negation"
    }
   },
   {
@@ -2104,7 +2148,9 @@
     "trick_question": false,
     "visual_dependency": false,
     "real_world_context": false,
-    "prerequisite_concept_ids": []
+    "prerequisite_concept_ids": [],
+    "language_challenging": false,
+    "language_challenge_type": null
    }
   },
   {
@@ -2168,7 +2214,9 @@
     "trick_question": false,
     "visual_dependency": false,
     "real_world_context": false,
-    "prerequisite_concept_ids": []
+    "prerequisite_concept_ids": [],
+    "language_challenging": true,
+    "language_challenge_type": "Exception"
    }
   },
   {
@@ -2232,7 +2280,9 @@
     "trick_question": false,
     "visual_dependency": false,
     "real_world_context": false,
-    "prerequisite_concept_ids": []
+    "prerequisite_concept_ids": [],
+    "language_challenging": true,
+    "language_challenge_type": "Uncommon_Vocabulary"
    }
   },
   {
@@ -2298,7 +2348,9 @@
     "real_world_context": false,
     "prerequisite_concept_ids": [
      "u3.l1.o1.sc_taxonomy"
-    ]
+    ],
+    "language_challenging": false,
+    "language_challenge_type": null
    }
   },
   {
@@ -2364,7 +2416,9 @@
     "real_world_context": false,
     "prerequisite_concept_ids": [
      "u3.l1.o1.sc_taxonomy"
-    ]
+    ],
+    "language_challenging": true,
+    "language_challenge_type": "Negation + Indirect_Phrasing"
    }
   }
  ]

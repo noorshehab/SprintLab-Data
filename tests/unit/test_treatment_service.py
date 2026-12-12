@@ -150,7 +150,7 @@ def test_flexibility_band_sets_interleave(make_student, delta, expected):
     assert _find(plan, 'flexibility', 'interleave')['value'] == expected
 
 
-@pytest.mark.parametrize('delta,expected', [(0.5, 3), (1.5, 2), (2.5, 0)])
+@pytest.mark.parametrize('delta,expected', [(-0.5, 3), (-1.5, 2), (-2.5, 0)])
 def test_attention_band_sets_creep(make_student, delta, expected):
     s = make_student(
         diagnoses=['attention_span'],

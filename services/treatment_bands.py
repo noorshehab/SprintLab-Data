@@ -20,7 +20,8 @@ DELTA_DIRECTIONS = {
     'working_memory': -1,
     'processing_speed': -1,
     'flexibility': -1,
-    'attention_span': 1,
+    # attention span = mean questions per error-free window; shorter is worse
+    'attention_span': -1,
 }
 
 BANDED_DIAGNOSES = frozenset(DELTA_DIRECTIONS)

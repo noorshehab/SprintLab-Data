@@ -1,0 +1,103 @@
+{
+ "profile_id": "base_weak",
+ "archetype": "No diagnosis - Weak",
+ "description": "Low mastery everywhere (masteries ~1.6 std below the population mean), many prior-knowledge and absence gaps, no behavioral deficit.",
+ "source": "treatments_layout",
+ "base": "weak",
+ "latent_masteries": {
+  "SKILL_ACIDS_ALKALIS_NEUTRALISATION": 0.4,
+  "SKILL_AEROBIC_VS_ANAEROBIC_WORD_EQUATIONS": 0.42,
+  "SKILL_BACTERIAL_ANAEROBIC_RESPIRATION": 0.4,
+  "SKILL_BILE_AND_PH_NEUTRALISATION": 0.45,
+  "SKILL_BOILING_POINT_INTERMOLECULAR_FORCES": 0.29,
+  "SKILL_CARBON_DIOXIDE_LIMEWATER_TEST": 0.45,
+  "SKILL_ELECTRODE_REDOX_REACTIONS": 0.21,
+  "SKILL_EXPERIMENTAL_CONTROLS": 0.41,
+  "SKILL_HUMAN_ANAEROBIC_RESPIRATION": 0.38,
+  "SKILL_NUTRITION_ASSIMILATION_DEFINITIONS": 0.37,
+  "SKILL_PETROLEUM_FRACTIONS": 0.36,
+  "SKILL_PHOTOSYNTHESIS_LIMITING_REQUIREMENTS": 0.35,
+  "SKILL_REDOX_ELECTRON_TRANSFER": 0.32,
+  "SKILL_YEAST_FERMENTATION_GAS_TEST": 0.27,
+  "u1.l1.o1.sc_density": 0.4,
+  "u1.l2.o1.sc_atomic_num": 0.39,
+  "u1.l2.o1.sc_config": 0.32,
+  "u2.l1.o1.sc_pe_ke": 0.32,
+  "u2.l2.o1.sc_conservation": 0.2,
+  "u2.l3.o1.sc_heat_transfer": 0.54,
+  "u3.l1.o1.sc_taxonomy": 0.49,
+  "u3.l2.o1.sc_adaptation": 0.39
+ },
+ "diagnoses": [],
+ "non_diagnosed_targets": {
+  "language": -0.13,
+  "working_memory": -0.2,
+  "processing_speed": -0.08,
+  "flexibility": -0.05,
+  "attention_span": 3.0,
+  "reasoning": -0.15,
+  "stress": 1.2,
+  "impulsiveness": 0.2
+ },
+ "behavioral_noise": {
+  "guess": 0.25,
+  "slip": 0.08
+ },
+ "content_gaps": {
+  "knowledge_absence": [
+   "SKILL_ELECTRODE_REDOX_REACTIONS",
+   "u2.l2.o1.sc_conservation"
+  ],
+  "weak_prior_knowledge": [
+   "SKILL_BACTERIAL_ANAEROBIC_RESPIRATION",
+   "SKILL_BILE_AND_PH_NEUTRALISATION",
+   "SKILL_ELECTRODE_REDOX_REACTIONS",
+   "SKILL_HUMAN_ANAEROBIC_RESPIRATION",
+   "SKILL_PETROLEUM_FRACTIONS",
+   "SKILL_PHOTOSYNTHESIS_LIMITING_REQUIREMENTS",
+   "u1.l2.o1.sc_config",
+   "u2.l1.o1.sc_pe_ke",
+   "u2.l2.o1.sc_conservation"
+  ],
+  "gap_concept": [
+   "SKILL_BILE_AND_PH_NEUTRALISATION",
+   "u2.l1.o1.sc_pe_ke",
+   "u3.l1.o1.sc_taxonomy"
+  ]
+ },
+ "effects": {
+  "gap_concept": {
+   "extra_error": 0.25
+  }
+ },
+ "expected": {
+  "diagnoses": [],
+  "engine_also_flags": {},
+  "xfail": {
+   "true_negatives": "attention_span is the mean run of questions between errors, so it fires on low accuracy alone; the doc expects a weak student with no behavioral deficit to have no diagnosis"
+  },
+  "calibration": {
+   "seeds": 8,
+   "matches": 20,
+   "error_rate": 0.518,
+   "fired": {
+    "attention_span": 1.0,
+    "flexibility": 0.125,
+    "language": 0.25,
+    "reasoning": 0.25
+   },
+   "mean_metrics": {
+    "language": -0.053,
+    "working_memory": -0.034,
+    "processing_speed": NaN,
+    "flexibility": 0.011,
+    "attention": 1.94,
+    "reasoning": -0.097,
+    "frustration": -0.165,
+    "stress_ratio": 1.021,
+    "impulse_error_rate": 0.106
+   },
+   "bkt_mae": 0.322
+  }
+ }
+}

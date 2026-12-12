@@ -1,0 +1,101 @@
+{
+ "profile_id": "single_processing_speed",
+ "archetype": "Single diagnosis - Processing Speed",
+ "description": "Average student who is slow: extra errors on questions with many logical steps for their time (pace >= 0.08 steps/s), slower answers.",
+ "source": "treatments_layout",
+ "base": "average",
+ "latent_masteries": {
+  "SKILL_ACIDS_ALKALIS_NEUTRALISATION": 0.91,
+  "SKILL_AEROBIC_VS_ANAEROBIC_WORD_EQUATIONS": 0.83,
+  "SKILL_BACTERIAL_ANAEROBIC_RESPIRATION": 0.74,
+  "SKILL_BILE_AND_PH_NEUTRALISATION": 0.87,
+  "SKILL_BOILING_POINT_INTERMOLECULAR_FORCES": 0.83,
+  "SKILL_CARBON_DIOXIDE_LIMEWATER_TEST": 0.83,
+  "SKILL_ELECTRODE_REDOX_REACTIONS": 0.75,
+  "SKILL_EXPERIMENTAL_CONTROLS": 0.81,
+  "SKILL_HUMAN_ANAEROBIC_RESPIRATION": 0.78,
+  "SKILL_NUTRITION_ASSIMILATION_DEFINITIONS": 0.83,
+  "SKILL_PETROLEUM_FRACTIONS": 0.73,
+  "SKILL_PHOTOSYNTHESIS_LIMITING_REQUIREMENTS": 0.76,
+  "SKILL_REDOX_ELECTRON_TRANSFER": 0.73,
+  "SKILL_YEAST_FERMENTATION_GAS_TEST": 0.7,
+  "u1.l1.o1.sc_density": 0.86,
+  "u1.l2.o1.sc_atomic_num": 0.68,
+  "u1.l2.o1.sc_config": 0.81,
+  "u2.l1.o1.sc_pe_ke": 0.83,
+  "u2.l2.o1.sc_conservation": 0.62,
+  "u2.l3.o1.sc_heat_transfer": 0.83,
+  "u3.l1.o1.sc_taxonomy": 0.85,
+  "u3.l2.o1.sc_adaptation": 0.74
+ },
+ "diagnoses": [
+  {
+   "type": "processing_speed",
+   "severity": "moderate",
+   "target_delta": -0.24,
+   "rule": "ci",
+   "mean": -0.1226,
+   "std": 0.0782
+  }
+ ],
+ "non_diagnosed_targets": {
+  "language": -0.13,
+  "working_memory": -0.2,
+  "flexibility": -0.05,
+  "attention_span": 3.0,
+  "reasoning": -0.15,
+  "stress": 1.2,
+  "impulsiveness": 0.2
+ },
+ "behavioral_noise": {
+  "guess": 0.25,
+  "slip": 0.05
+ },
+ "content_gaps": {
+  "knowledge_absence": [],
+  "weak_prior_knowledge": [],
+  "gap_concept": []
+ },
+ "effects": {
+  "processing_speed": {
+   "extra_error": 0.4,
+   "min_pace": 0.09,
+   "time_multiplier": 1.4
+  }
+ },
+ "expected": {
+  "diagnoses": [
+   "processing_speed"
+  ],
+  "engine_also_flags": {
+   "language": "language_level is text length/complexity; in this set the long questions are also the heavy, high-Bloom ones",
+   "reasoning": "reasoning_level comes from Bloom level and logical steps; the questions this profile misses are mostly high-Bloom ones"
+  },
+  "xfail": {
+   "true_positives": "processing_speed is NaN: the engine only reads time_pressure_flag, which no question sets (and MySQL does not store); even with a flag, the CI flags delta = err(pressure) - err(no pressure) BELOW -0.12, i.e. fewer errors under time pressure, the opposite of the doc's slow student"
+  },
+  "calibration": {
+   "seeds": 8,
+   "matches": 20,
+   "error_rate": 0.287,
+   "fired": {
+    "flexibility": 0.25,
+    "language": 0.375,
+    "reasoning": 0.75,
+    "working_memory": 0.125
+   },
+   "mean_metrics": {
+    "language": -0.116,
+    "working_memory": -0.018,
+    "processing_speed": NaN,
+    "flexibility": -0.009,
+    "attention": 3.487,
+    "reasoning": -0.246,
+    "frustration": -0.081,
+    "stress_ratio": 0.988,
+    "impulse_error_rate": 0.131
+   },
+   "bkt_mae": 0.27
+  }
+ }
+}

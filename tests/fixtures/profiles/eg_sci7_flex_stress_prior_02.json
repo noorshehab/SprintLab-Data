@@ -1,0 +1,117 @@
+{
+ "profile_id": "eg_sci7_flex_stress_prior_02",
+ "archetype": "Cascading Pair + Prerequisite Gap",
+ "description": "G7: knowledge absence in sc_atomic_num (0.22) makes sc_config weak (0.35); units 2-3 are strong, but errors after unit/lesson switches start stress cascades.",
+ "source": "egypt_g7_pack",
+ "base": "average",
+ "latent_masteries": {
+  "SKILL_ACIDS_ALKALIS_NEUTRALISATION": 0.84,
+  "SKILL_AEROBIC_VS_ANAEROBIC_WORD_EQUATIONS": 0.83,
+  "SKILL_BACTERIAL_ANAEROBIC_RESPIRATION": 0.77,
+  "SKILL_BILE_AND_PH_NEUTRALISATION": 0.84,
+  "SKILL_BOILING_POINT_INTERMOLECULAR_FORCES": 0.79,
+  "SKILL_CARBON_DIOXIDE_LIMEWATER_TEST": 0.8,
+  "SKILL_ELECTRODE_REDOX_REACTIONS": 0.76,
+  "SKILL_EXPERIMENTAL_CONTROLS": 0.94,
+  "SKILL_HUMAN_ANAEROBIC_RESPIRATION": 0.79,
+  "SKILL_NUTRITION_ASSIMILATION_DEFINITIONS": 0.85,
+  "SKILL_PETROLEUM_FRACTIONS": 0.76,
+  "SKILL_PHOTOSYNTHESIS_LIMITING_REQUIREMENTS": 0.82,
+  "SKILL_REDOX_ELECTRON_TRANSFER": 0.76,
+  "SKILL_YEAST_FERMENTATION_GAS_TEST": 0.77,
+  "u1.l1.o1.sc_density": 0.7,
+  "u1.l2.o1.sc_atomic_num": 0.22,
+  "u1.l2.o1.sc_config": 0.35,
+  "u2.l1.o1.sc_pe_ke": 0.68,
+  "u2.l2.o1.sc_conservation": 0.66,
+  "u2.l3.o1.sc_heat_transfer": 0.74,
+  "u3.l1.o1.sc_taxonomy": 0.72,
+  "u3.l2.o1.sc_adaptation": 0.7
+ },
+ "diagnoses": [
+  {
+   "type": "flexibility",
+   "severity": "moderate",
+   "target_delta": -0.15,
+   "rule": "ci",
+   "mean": -0.0705,
+   "std": 0.0322
+  },
+  {
+   "type": "stress",
+   "severity": "moderate",
+   "target_value": 2.5,
+   "rule": "threshold",
+   "threshold": 2.0
+  }
+ ],
+ "non_diagnosed_targets": {
+  "language": -0.13,
+  "working_memory": -0.2,
+  "processing_speed": -0.08,
+  "attention_span": 3.0,
+  "reasoning": -0.15,
+  "impulsiveness": 0.2
+ },
+ "behavioral_noise": {
+  "guess": 0.25,
+  "slip": 0.07
+ },
+ "content_gaps": {
+  "knowledge_absence": [
+   "u1.l2.o1.sc_atomic_num"
+  ],
+  "weak_prior_knowledge": [
+   "u1.l2.o1.sc_config"
+  ],
+  "gap_concept": []
+ },
+ "effects": {
+  "flexibility": {
+   "extra_error_unit_switch": 0.25,
+   "extra_error_lesson_switch": 0.1
+  },
+  "stress": {
+   "post_error_drop": 0.5,
+   "decay": 0.1
+  }
+ },
+ "expected": {
+  "diagnoses": [
+   "flexibility",
+   "stress"
+  ],
+  "engine_also_flags": {
+   "language": "language_level is text length/complexity; in this set the long questions are also the heavy, high-Bloom ones",
+   "attention_span": "attention_span tracks overall accuracy (mean run between errors); this profile's extra errors put it past the population mean",
+   "frustration": "a post-error cascade is exactly what the engine's frustration metric measures"
+  },
+  "xfail": {
+   "true_positives": "flexibility fires in 62% of calibration runs: stacked stress cascades also hit same-unit questions, which shrinks the switch-vs-stay difference; stress fires in 0% of calibration runs: stacked flexibility errors raise the error rate when no stress trigger is active, which dilutes the engine's stress ratio (errors with trigger / errors without)"
+  },
+  "calibration": {
+   "seeds": 8,
+   "matches": 20,
+   "error_rate": 0.701,
+   "fired": {
+    "attention_span": 1.0,
+    "flexibility": 0.625,
+    "frustration": 1.0,
+    "language": 0.5,
+    "reasoning": 0.125
+   },
+   "mean_metrics": {
+    "language": -0.146,
+    "working_memory": -0.062,
+    "processing_speed": NaN,
+    "flexibility": -0.095,
+    "attention": 1.433,
+    "reasoning": -0.128,
+    "frustration": -0.424,
+    "stress_ratio": 1.591,
+    "impulse_error_rate": 0.126
+   },
+   "bkt_mae": 0.56
+  }
+ }
+}

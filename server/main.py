@@ -7,6 +7,7 @@ Run:
     ./.venv/Scripts/python.exe -m uvicorn server.main:app --port 8000
 """
 from __future__ import annotations
+import math
 from contextlib import asynccontextmanager
 from typing import Any, Optional
 
@@ -28,6 +29,14 @@ from services.log_setup import get_logger
 from services.storage.match_store import JobStore, MatchStore
 
 log = get_logger('api')
+
+def _finite_or_none(value):
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
 
 #process-wide singletons (one worker!)
 _match_store = MatchStore()
@@ -297,7 +306,11 @@ def get_student_diagnoses(student_id: str):
 def get_student_diagnoses_history(student_id: str, window: int = 2):
     rt = _rt()
     history = rt['data_service'].get_diagnoses_history(student_id, window)
-    return {'history': history}
+    # NaN deltas (metrics a run could not compute) are not valid JSON; MySQL
+    # already stores them as null, the memory store keeps NaN
+    return {'history': [
+        {**run, 'deltas': {k: _finite_or_none(v) for k, v in (run.get('deltas') or {}).items()}}
+        for run in history]}
 
 
 @app.get('/students/{student_id}/content-gaps', response_model=ContentGapsOut)

@@ -242,7 +242,8 @@ class DiagnosesOut(BaseModel):
 class DiagnosisSnapshot(BaseModel):
     timestamp: str
     diagnoses: list[str]
-    deltas: dict[str, float]
+    # a metric the run could not compute (NaN, e.g. no errors yet) is null
+    deltas: dict[str, Optional[float]]
 
 
 class DiagnosesHistoryOut(BaseModel):

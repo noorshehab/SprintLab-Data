@@ -51,11 +51,10 @@ against pretrained population parameters — most via a one-sided 75% CI test
 | language | error(Q1 language) − error(Q4) | below population CI |
 | reasoning | error(Q1 reasoning) − error(Q4) | below CI |
 | flexibility | stay-error − switch-error across units | below CI |
-| attention_span | mean run-length of rising cumulative error | above CI bound |
+| attention_span | mean questions per window between rises in cumulative error (shorter = worse) | below CI |
 | working_memory | regular − high-load (>Q75 cognitive_load) error | below CI |
 | frustration | ±3-window error drop around isolated mistakes | below CI |
 | processing_speed | error(time pressure) − error(no pressure) | below CI |
-| time_management | UTM/STM ratio (under-time errors/successes) | ratio > 1.5 |
 | stress | error-with-triggers ÷ error-without | ratio > 2.0 |
 | impulsivity | `Distractor_Impulsive`-tagged errors ÷ all errors | rate > 0.33 |
 
@@ -69,7 +68,7 @@ selected MCQ option's pre-written diagnostics and stored in
 Treatment levels come from the latest diagnosis delta and the population
 `DiagnosticThresholds` (`mean`, `std`, `sample_size`). The diagnostic cutoff
 is the 75% CI bound; severity `z = (delta - cutoff) / std` in the
-direction that is worse for that diagnosis. Bands are mild `< 1σ`,
+direction that is worse for that diagnosis (lower is worse for all four banded diagnoses, attention_span included). Bands are mild `< 1σ`,
 moderate `1–2σ`, severe `≥ 2σ`. When there is no history, the severe band is
 used.
 

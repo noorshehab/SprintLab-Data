@@ -17,6 +17,7 @@ from services.Entities import Question
 from services.Treatment_service import Treatment_Service
 from services.question_schema import FIELD_ALIASES, resolve_attribute, is_known_attribute
 from services.treatment_schema import NON_QUERY_TREATMENT_ATTRIBUTES
+from services.treatment_bands import TREATMENT_ATTRIBUTES, TREATMENT_LEVELS
 
 
 def _all_conditions(treatment_map):
@@ -91,8 +92,29 @@ def corpus_ds():
     return ds
 
 
-@pytest.mark.parametrize('diagnosis,params', list(
-    Treatment_Service().initial_treatment_map.items()),
+def _query_treatments():
+    """initial_treatment_map entries that become query conditions; the
+    ordering-only ones (interleave, interleave_difficult) are applied by
+    Match_Service and covered by test_match_ordering."""
+    return [(diagnosis, params) for diagnosis, params
+            in Treatment_Service().initial_treatment_map.items()
+            if any(attr not in NON_QUERY_TREATMENT_ATTRIBUTES for attr, _, _ in params)]
+
+
+def _banded_query_levels():
+    """The values actually served for banded diagnoses come from
+    TREATMENT_LEVELS, not initial_treatment_map."""
+    out = []
+    for diagnosis, levels in TREATMENT_LEVELS.items():
+        attr = TREATMENT_ATTRIBUTES[diagnosis]
+        if attr in NON_QUERY_TREATMENT_ATTRIBUTES:
+            continue
+        for band, value in levels.items():
+            out.append((f'{diagnosis}:{band}', [(attr, '<=', value)]))
+    return out
+
+
+@pytest.mark.parametrize('diagnosis,params', _query_treatments() + _banded_query_levels(),
     ids=lambda x: x if isinstance(x, str) else '')
 def test_every_treatment_condition_matches_at_least_one_question(diagnosis, params, corpus_ds):
     ds = corpus_ds
@@ -100,13 +122,10 @@ def test_every_treatment_condition_matches_at_least_one_question(diagnosis, para
     topic = 'general' if not diagnosis.startswith('Gap_') else None
     for attr, operator, threshold in params:
         if attr in NON_QUERY_TREATMENT_ATTRIBUTES:
-            #ordering-only treatments (interleave, interleave_difficult) are
-            #not question-field query constraints
             continue
         conditions.append({'Topic': topic, 'Attribute': attr,
                            'Operator': operator, 'Threshold': threshold})
-    if not conditions:
-        pytest.skip('ordering-only treatment; nothing to query')
+    assert conditions
 
     result = ds.query(conditions)
     assert result, (

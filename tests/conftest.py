@@ -9,6 +9,12 @@ import numpy as np
 #tests opt back in explicitly when they exercise the semantic paths
 os.environ.setdefault('USE_SCIBERT_NER', '0')
 os.environ['STORAGE_MODE'] = 'memory'
+#never call the real LLM from the suite, even if a developer's shell or .env
+#has a key; post-feedback tests inject a fake client explicitly.
+#Data_service runs load_dotenv() on import, which does not override values
+#that are already set, so an empty key here wins over .env.
+os.environ['POST_FEEDBACK_ENABLED'] = '0'
+os.environ['OPENROUTER_API_KEY'] = ''
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 

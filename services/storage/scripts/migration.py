@@ -360,6 +360,22 @@ def run_migration(host: str | None = None, user: str | None = None,
             """
         ),
         (
+            # one row per behavioral-diagnosis run, including runs that find
+            # nothing: the history the treatment bands read the latest
+            # deltas from (engine-named keys, e.g. attention, stress_ratio)
+            "StudentDiagnosisRuns",
+            """
+            CREATE TABLE IF NOT EXISTS `StudentDiagnosisRuns` (
+                `StudentID` VARCHAR(64) NOT NULL,
+                `RunTimestamp` DATETIME(6) NOT NULL,
+                `Diagnoses` TEXT NOT NULL,
+                `Deltas` TEXT NOT NULL,
+                PRIMARY KEY (`StudentID`, `RunTimestamp`),
+                FOREIGN KEY (`StudentID`) REFERENCES `Student`(`StudentID`) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+            """
+        ),
+        (
             "Treatment",
             """
             CREATE TABLE IF NOT EXISTS `Treatment` (

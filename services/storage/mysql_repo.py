@@ -23,6 +23,23 @@ from services.answer_tagging import normalize_atags, resolve_option
 from services.storage.base import DataRepository
 from services.storage.queries import QueryBuilder
 
+# diagnosis id -> the name the behavioral engine gives its delta
+ENGINE_DELTA_KEYS = {
+    'attention_span': 'attention',
+    'stress': 'stress_ratio',
+    'impulsiveness': 'impulse_error_rate',
+}
+
+
+def _json_number(value):
+    """Engine deltas are numpy floats and may be NaN; JSON wants plain
+    numbers or null."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return None if number != number else number
+
 load_dotenv()
 
 
@@ -567,9 +584,12 @@ class SqlAlchemyRepository(DataRepository):
             return int(session.execute(sql, params).scalar() or 0)
 
     def get_last_diagnosis_timestamp(self, student_id: str) -> str | None:
-        sql, params = self.query_builder.build_get_last_diagnosis_timestamp(student_id)
+        sql, params = self.query_builder.build_get_last_diagnosis_run_timestamp(student_id)
         with self._get_session() as session:
             value = session.execute(sql, params).scalar()
+            if value is None:  # students diagnosed before StudentDiagnosisRuns
+                sql, params = self.query_builder.build_get_last_diagnosis_timestamp(student_id)
+                value = session.execute(sql, params).scalar()
         if value is None:
             return None
         return value.isoformat() if hasattr(value, "isoformat") else str(value)
@@ -586,11 +606,24 @@ class SqlAlchemyRepository(DataRepository):
         deltas: dict[str, float] | None = None,
         timestamp: str | None = None,
     ) -> None:
-        deltas = deltas or {}
+        """Record one diagnosis run: the run (all deltas, engine-named) goes to
+        StudentDiagnosisRuns, and the run's diagnoses REPLACE the student's
+        current set in StudentDiagnostics (earlier rows stay as history)."""
+        deltas = {k: _json_number(v) for k, v in (deltas or {}).items()}
+        diagnoses = list(dict.fromkeys(diagnoses))
         with self._get_session() as session:
+            run_ts = session.execute(text("SELECT UTC_TIMESTAMP(6)")).scalar()
+            sql, params = self.query_builder.build_add_diagnosis_run(
+                student_id, run_ts, json.dumps(diagnoses), json.dumps(deltas))
+            session.execute(sql, params)
+            sql, params = self.query_builder.build_expire_current_diagnoses(student_id)
+            session.execute(sql, params)
             for diagnosis_id in diagnoses:
-                delta_val = float(deltas.get(diagnosis_id, 0.0))
-                sql, params = self.query_builder.build_add_diagnosis(student_id, diagnosis_id, delta_val)
+                delta = deltas.get(diagnosis_id)
+                if delta is None:
+                    delta = deltas.get(ENGINE_DELTA_KEYS.get(diagnosis_id, ''))
+                sql, params = self.query_builder.build_set_current_diagnosis(
+                    student_id, diagnosis_id, float(delta or 0.0), run_ts)
                 session.execute(sql, params)
             session.commit()
 
@@ -607,6 +640,20 @@ class SqlAlchemyRepository(DataRepository):
             return {row["DiagnosisID"]: float(row["Delta"] or 0.0) for row in rows}
 
     def get_diagnoses_history(self, student_id: str, window: int = 5) -> list[dict]:
+        """The latest window diagnosis runs, oldest first, the current run
+        included: [{timestamp, diagnoses, deltas}] with engine-named deltas."""
+        sql, params = self.query_builder.build_get_diagnosis_runs(student_id, window)
+        with self._get_session() as session:
+            runs = session.execute(sql, params).mappings().all()
+        if runs:
+            return [{
+                'timestamp': (row['RunTimestamp'].isoformat()
+                              if hasattr(row['RunTimestamp'], 'isoformat')
+                              else str(row['RunTimestamp'])),
+                'diagnoses': json.loads(row['Diagnoses'] or '[]'),
+                'deltas': json.loads(row['Deltas'] or '{}'),
+            } for row in reversed(runs)]
+        # students diagnosed before StudentDiagnosisRuns existed
         sql, params = self.query_builder.build_get_diagnoses_history(student_id, window)
         with self._get_session() as session:
             rows = session.execute(sql, params).mappings().all()
@@ -620,6 +667,13 @@ class SqlAlchemyRepository(DataRepository):
 
     def update_content_gaps(self, student_id: str, content_gap_types: dict[str, str]) -> None:
         with self._get_session() as session:
+            # the map is the student's whole current gap set: skills that left
+            # it (mastery recovered) must stop carrying their old gap
+            session.execute(text("""
+                UPDATE StudentMasteryLevels
+                SET ContentGap = FALSE, ContentGapType = NULL
+                WHERE StudentID = :student_id AND Current = TRUE AND ContentGap = TRUE;
+            """), {"student_id": student_id})
             for skill_id, gap_type in content_gap_types.items():
                 sql, params = self.query_builder.build_update_content_gaps(
                     student_id=student_id,

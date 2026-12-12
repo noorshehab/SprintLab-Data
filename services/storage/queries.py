@@ -363,6 +363,15 @@ class QueryBuilder:
             if not attr or threshold is None:
                 continue
 
+            # a skill-cluster Topic (content-gap rows) limits that condition
+            # to the skill, as in the in-memory repository; it was ignored
+            topic = cond.get("Topic")
+            if topic is not None and str(topic).lower() not in (
+                    "general", "all", "skill_cluster_id"):
+                topic_key = f"topic_{idx}"
+                where_clauses.append(f"qc.SkillClusterID = :{topic_key}")
+                bind_params[topic_key] = str(topic)
+
             if attr in ("skill_cluster_id", "SkillClusterID"):
                 col = "qc.SkillClusterID"
             elif attr in ("question_type", "QuestionType"):
@@ -508,6 +517,51 @@ class QueryBuilder:
     ) -> tuple[TextClause, dict[str, Any]]:
         sql = text("CALL sp_record_student_diagnostic(:student_id, :diagnosis_id, :delta);")
         return sql, {"student_id": student_id, "diagnosis_id": diagnosis_id, "delta": delta}
+
+    def build_add_diagnosis_run(
+        self, student_id: str, run_timestamp, diagnoses_json: str, deltas_json: str
+    ) -> tuple[TextClause, dict[str, Any]]:
+        sql = text("""
+            INSERT INTO StudentDiagnosisRuns (StudentID, RunTimestamp, Diagnoses, Deltas)
+            VALUES (:student_id, :run_ts, :diagnoses, :deltas);
+        """)
+        return sql, {"student_id": student_id, "run_ts": run_timestamp,
+                     "diagnoses": diagnoses_json, "deltas": deltas_json}
+
+    def build_expire_current_diagnoses(self, student_id: str) -> tuple[TextClause, dict[str, Any]]:
+        sql = text("""
+            UPDATE StudentDiagnostics SET Current = FALSE
+            WHERE StudentID = :student_id AND Current = TRUE;
+        """)
+        return sql, {"student_id": student_id}
+
+    def build_set_current_diagnosis(
+        self, student_id: str, diagnosis_id: str, delta: float, timestamp
+    ) -> tuple[TextClause, dict[str, Any]]:
+        sql = text("""
+            INSERT INTO StudentDiagnostics (StudentID, DiagnosisID, Delta, Timestamp, Current)
+            VALUES (:student_id, :diagnosis_id, :delta, :ts, TRUE)
+            ON DUPLICATE KEY UPDATE Delta = VALUES(Delta), Current = TRUE;
+        """)
+        return sql, {"student_id": student_id, "diagnosis_id": diagnosis_id,
+                     "delta": delta, "ts": timestamp}
+
+    def build_get_diagnosis_runs(self, student_id: str, window: int = 5) -> tuple[TextClause, dict[str, Any]]:
+        sql = text("""
+            SELECT RunTimestamp, Diagnoses, Deltas
+            FROM StudentDiagnosisRuns
+            WHERE StudentID = :student_id
+            ORDER BY RunTimestamp DESC
+            LIMIT :window;
+        """)
+        return sql, {"student_id": student_id, "window": int(window)}
+
+    def build_get_last_diagnosis_run_timestamp(self, student_id: str) -> tuple[TextClause, dict[str, Any]]:
+        sql = text("""
+            SELECT MAX(RunTimestamp) FROM StudentDiagnosisRuns
+            WHERE StudentID = :student_id;
+        """)
+        return sql, {"student_id": student_id}
 
     def build_update_content_gaps(
         self,

@@ -191,12 +191,9 @@ def test_full_match_lifecycle(client):
     for constraint in result['updatedTreatmentPlan']:
         assert {'Topic', 'Attribute', 'Operator', 'Threshold'} <= set(constraint)
 
-    scores = result['behavioralScores']
-    assert isinstance(scores, list)
-    for score in scores:
-        assert {'metric', 'value', 'diagnosed'} <= set(score)
-    metrics = {s['metric'] for s in scores}
-    assert {'stress_ratio', 'impulse_error_rate', 'attention'} <= metrics
+    #BKT runs after every match; the behavioral diagnosis waits for 100
+    #answers (tests/sim/test_api_simulation.py plays past that point)
+    assert result['behavioralScores'] == []
 
     #student profile reflects the loop
     profile = client.get('/students/S-API').json()

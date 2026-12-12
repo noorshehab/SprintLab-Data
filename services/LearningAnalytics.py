@@ -147,6 +147,8 @@ class LearningAnalytics:
         )
         self.kt_engine.update_content_gaps(student_id)
 
+        # admin path: POST /diagnostics/run diagnoses on demand, whatever the
+        # number of answers (matches wait for 100, see _complete_player)
         bd_result = self.bd_engine.diagnose_student(student_id, force=True)
         had_plan = bool(self.data_service.get_treatments(student_id))
         self._refresh_treatment_plan(student_id, had_plan)
@@ -193,7 +195,9 @@ class LearningAnalytics:
         )
         self.kt_engine.update_content_gaps(student_id)
 
-        bd_result = self.bd_engine.diagnose_student(student_id, force=True)
+        # BKT (above) runs after every match; the behavioral diagnosis waits
+        # for 100 answers and then re-runs every 10 (should_diagnose)
+        bd_result = self.bd_engine.diagnose_student(student_id)
         had_plan = bool(self.data_service.get_treatments(student_id))
         plan = self._refresh_treatment_plan(student_id, had_plan)
 

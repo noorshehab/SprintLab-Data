@@ -32,10 +32,10 @@
   {
    "type": "attention_span",
    "severity": "moderate",
-   "target_delta": 2.0,
+   "target_delta": -1.0,
    "rule": "ci",
-   "mean": 2.679,
-   "std": 0.546
+   "mean": -0.3651,
+   "std": 0.2688
   },
   {
    "type": "stress",
@@ -104,7 +104,7 @@
     "working_memory": -0.045,
     "processing_speed": 0.011,
     "flexibility": -0.035,
-    "attention": 1.635,
+    "attention": -1.382,
     "reasoning": -0.037,
     "frustration": -0.463,
     "stress_ratio": 2.185,

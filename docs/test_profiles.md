@@ -32,29 +32,29 @@ The suite `tests/sim/` runs every profile through the real engine. `scripts/runt
   - A mastery of 0.25 or less counts as knowledge absence.
 - **Rebuilding:** `python -m scripts.simulate.build_profiles` (seeded).
 
-Detection rates are from 16 calibration runs per profile (20 matches each) against the engine on feature/engine-fixes. "marginal" means the rate sits between 50% and 80%, so the check is a non-strict xfail that may pass at the test seeds.
+Detection rates are from 16 calibration runs per profile (20 matches each) against the engine on feature/attention-bandit. "marginal" means the rate sits between 50% and 80%, so the check is a non-strict xfail that may pass at the test seeds.
 
 | Profile | Archetype | Diagnoses | Doc targets | Error rate | Caught in | Engine also flags | Known gap (xfail) |
 |---|---|---|---|---|---|---|---|
-| `base_weak` | No diagnosis - Weak | - | all clean | 0.53 | - | - | true_negatives (attention fires on low accuracy) |
+| `base_weak` | No diagnosis - Weak | - | all clean | 0.53 | - | - | true_negatives (marginal) |
 | `base_average` | No diagnosis - Average | - | all clean | 0.33 | - | - | true_negatives (marginal) |
 | `base_excellent` | No diagnosis - Excellent | - | all clean | 0.11 | - | - | true_negatives (marginal) |
-| `single_language` | Language | language | −0.28 | 0.30 | 94% | processing_speed, reasoning | - |
-| `single_working_memory` | Working Memory | working_memory | −0.32 | 0.37 | 69% | attention, flexibility, language, PS, reasoning | true_positives (marginal) |
+| `single_language` | Language | language | −0.28 | 0.30 | 94% | PS, reasoning | - |
+| `single_working_memory` | Working Memory | working_memory | −0.32 | 0.36 | 69% | flexibility, language, PS, reasoning | true_positives (marginal) |
 | `single_processing_speed` | Processing Speed | processing_speed | −0.24 | 0.29 | 100% | reasoning | - |
-| `single_flexibility` | Flexibility | flexibility | −0.15 | 0.40 | 94% | attention_span | - |
-| `single_attention_span` | Attention | attention_span | 2.0 (lower is worse) | 0.40 | 75% | flexibility | true_positives (marginal) |
+| `single_flexibility` | Flexibility | flexibility | −0.15 | 0.40 | 94% | - | - |
+| `single_attention_span` | Attention | attention_span | −1.0 (lower is worse) | 0.40 | 62% | flexibility | true_positives (marginal) |
 | `single_impulsiveness` | Impulse | impulsiveness | 0.50 | 0.36 | 100% | attention, flexibility, language, PS, reasoning | - |
-| `single_stress` | Stress | stress | 2.5 | 0.33 | 88% | flexibility, frustration | - |
-| `combo_a_wm_ps` | A: WM + Processing Speed | WM, PS | −0.32, −0.24 | 0.45 | PS 94%, WM 44% | attention, language, reasoning | true_positives |
-| `combo_b_language_impulse` | B: Language + Impulse | language, impulsiveness | −0.28, 0.50 | 0.45 | language 88%, impulse 100% | attention, PS, reasoning | - |
-| `combo_c_attention_stress` | C: Attention + Stress | attention_span, stress | 2.0, 2.5 | 0.60 | 100%, 75% | flexibility, frustration | true_positives (marginal) |
-| `combo_d_flexibility_stress` | D: Flexibility + Stress | flexibility, stress | −0.15, 2.5 | 0.57 | 81%, 56% | attention, frustration | true_positives (marginal) |
-| `combo_e_gap_concept_wm` | E: gap_concept + WM | working_memory | −0.32 | 0.43 | 81% | attention, language, PS, reasoning | - |
-| `combo_f_flexibility_impulse` | F: Flexibility + Impulse (habit after a switch) | flexibility, impulsiveness | −0.15, 0.50 | 0.70 | 81%, 100% | attention, frustration, language, PS, reasoning | - |
-| `eg_sci7_lang_impulse_01` | G7 profile 1 (≈ B) | language, impulsiveness | −0.28, 0.52 | 0.51 | language 94%, impulse 100% | attention, flexibility, PS, reasoning, WM | - |
-| `eg_sci7_flex_stress_prior_02` | G7 profile 2 (≈ D + prerequisite gap) | flexibility, stress | −0.16, 2.65 | 0.71 | 62%, 12% | attention, frustration | true_positives |
-| `eg_sci7_wm_reasoning_03` | G7 profile 3 (≈ E + reasoning) | working_memory, reasoning | −0.33, −0.30 | 0.68 | 100%, 100% | attention, language, PS | - |
+| `single_stress` | Stress | stress | 2.5 | 0.33 | 88% | attention, flexibility, frustration | - |
+| `combo_a_wm_ps` | A: WM + Processing Speed | WM, PS | −0.32, −0.24 | 0.45 | PS 94%, WM 44% | language, reasoning | true_positives |
+| `combo_b_language_impulse` | B: Language + Impulse | language, impulsiveness | −0.28, 0.50 | 0.45 | impulse 100%, language 88% | attention, PS, reasoning | - |
+| `combo_c_attention_stress` | C: Attention + Stress | attention_span, stress | −1.0, 2.5 | 0.60 | attention 100%, stress 75% | flexibility, frustration | true_positives (marginal) |
+| `combo_d_flexibility_stress` | D: Flexibility + Stress | flexibility, stress | −0.15, 2.5 | 0.57 | flexibility 81%, stress 56% | attention, frustration | true_positives (marginal) |
+| `combo_e_gap_concept_wm` | E: gap_concept + WM | working_memory | −0.32 | 0.43 | 81% | language, PS, reasoning | - |
+| `combo_f_flexibility_impulse` | F: Flexibility + Impulse (habit after a switch) | flexibility, impulsiveness | −0.15, 0.50 | 0.70 | flexibility 81%, impulse 100% | attention, frustration, language, PS, reasoning | - |
+| `eg_sci7_lang_impulse_01` | G7 profile 1 (≈ B) | language, impulsiveness | −0.28, 0.52 | 0.51 | impulse 100%, language 94% | flexibility, PS, reasoning, WM | - |
+| `eg_sci7_flex_stress_prior_02` | G7 profile 2 (≈ D + prerequisite gap) | flexibility, stress | −0.16, 2.65 | 0.71 | flexibility 62%, stress 12% | attention, frustration | true_positives |
+| `eg_sci7_wm_reasoning_03` | G7 profile 3 (≈ E + reasoning) | working_memory, reasoning | −0.33, −0.30 | 0.68 | reasoning 100%, WM 100% | attention, language, PS | - |
 
 **True-negative targets.** The DiagnosticThresholds means and stds were computed on the impaired population for each diagnosis (the students weakest in it), so the engine's cutoff legitimately sits at that population's mean. The profiles' `non_diagnosed_targets` are therefore genuinely healthy values, well clear of the impaired mean: language 0.0, working memory −0.05, processing speed 0.0, flexibility 0.0, attention span 4.0, reasoning −0.05, stress 1.0, impulsiveness 0.10. (Before, they were copied from the doc as the impaired mean ± 0.5 std, which put "healthy" students inside the impaired population.)
 The G7 profiles keep their own masteries for the 8 G7 clusters. Their other clusters come from the average base.
@@ -111,13 +111,15 @@ Each profile plays 20 matches (200 answers), 5 times with seeds 0-4, through `Le
 5. **Content gaps** limit only their own skill's questions; other skills stay available, and if the constraints match nothing they are relaxed, so a match is never empty. The MySQL query builder now honours a condition's skill Topic (it was ignored), and MySQL content gaps that left the set are cleared.
 6. **Hints from MySQL.** Rows loaded by SQLAlchemy skipped `__init__`, so `get_text()` failed and `GET /hints/pre` returned 500 on staging.
 
+7. **Attention measures fading within each match.** It used to be the mean run of questions between errors over the student's whole history, i.e. answers ÷ (errors + 1): accuracy, not fading, so every weak student was flagged. Now, per match, it is how far into the match the student gets before their error rate within that match starts rising for good (the answers before the final unbroken run of errors), minus how far a student with the same accuracy and no fading would get by chance; averaged over matches, lower is worse. New thresholds from the same script and training data (lowest quartile): mean −0.3651, std 0.2688, n 2891.
+8. **The selection bandit learns from every completed match.** Reward per question = change in mastery on its skills from before the match to after it (skills without a value on both sides are left out). It used to run only on the add-responses path, once a student had diagnoses, and compared two stale history snapshots.
+
 ## Where the docs and the engine still don't line up
 
-1. **Attention span measures accuracy, not fading.** It is the mean run of questions between errors, i.e. answers ÷ errors = 1 ÷ error rate, so it cannot see errors piling up late in a match. A uniformly weak student (~50% errors, span ~2) is flagged, and any profile with a high error rate gets it as collateral. Fixing it needs a positional metric and new thresholds; that is a research decision, so it is left as is.
-2. **Derived features overlap.** `cognitive_load_index` (variables + Bloom), `reasoning_level` (steps + Bloom), the language-challenging questions and the high-pressure questions all include the long, heavy, high-Bloom items, so working memory, reasoning, language, processing speed and concept gaps show up as each other's collateral on this 27-question set. A stress cascade is also exactly what the frustration metric measures.
-3. **The doc's CLI is overwritten.** Reprocessing re-derives `cognitive_load_index` from variables_count and Bloom, so the tagged CLI is ignored.
-4. **`p_t` is 0.017 instead of 0.15, and `p_s` is 0.01-0.10.** With a slip that small, one wrong answer nearly erases a mastered skill, and the change is copied onto similar skills. Per-skill BKT recovery fails; the mean still tracks.
-5. **MySQL priors history** loses a version when a skill is updated twice in the same second (`StudentMasteryLevels` is keyed by a seconds-precision timestamp). Fixing it means widening that key column to DATETIME(6), which is a column change rather than an add-only migration, so it is still a strict xfail.
+1. **Derived features overlap.** `cognitive_load_index` (variables + Bloom), `reasoning_level` (steps + Bloom), the language-challenging questions and the high-pressure questions all include the long, heavy, high-Bloom items, so working memory, reasoning, language, processing speed and concept gaps show up as each other's collateral on this 27-question set. A stress cascade is also exactly what the frustration metric measures.
+2. **The doc's CLI is overwritten.** Reprocessing re-derives `cognitive_load_index` from variables_count and Bloom, so the tagged CLI is ignored.
+3. **`p_t` is 0.017 instead of 0.15, and `p_s` is 0.01-0.10.** With a slip that small, one wrong answer nearly erases a mastered skill, and the change is copied onto similar skills. Per-skill BKT recovery fails; the mean still tracks.
+4. **MySQL priors history** loses a version when a skill is updated twice in the same second (`StudentMasteryLevels` is keyed by a seconds-precision timestamp). Fixing it means widening that key column to DATETIME(6), which is a column change rather than an add-only migration, so it is still a strict xfail.
 ## Run-through against a server
 
 ```powershell

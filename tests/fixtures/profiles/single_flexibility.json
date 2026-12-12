@@ -42,7 +42,7 @@
   "language": 0.0,
   "working_memory": -0.05,
   "processing_speed": 0.0,
-  "attention_span": 4.0,
+  "attention_span": 0.0,
   "reasoning": -0.05,
   "stress": 1.0,
   "impulsiveness": 0.1
@@ -66,16 +66,14 @@
   "diagnoses": [
    "flexibility"
   ],
-  "engine_also_flags": {
-   "attention_span": "attention_span tracks overall accuracy (mean run between errors); this profile's extra errors put it past the population mean (fires in 94% of calibration runs)"
-  },
+  "engine_also_flags": {},
   "xfail": {},
   "calibration": {
    "seeds": 16,
    "matches": 20,
    "error_rate": 0.404,
    "fired": {
-    "attention_span": 0.9375,
+    "attention_span": 0.1875,
     "flexibility": 0.9375,
     "language": 0.125,
     "processing_speed": 0.125,
@@ -87,7 +85,7 @@
     "working_memory": -0.011,
     "processing_speed": -0.024,
     "flexibility": -0.209,
-    "attention": 2.368,
+    "attention": -0.1,
     "reasoning": 0.014,
     "frustration": -0.162,
     "stress_ratio": 1.087,

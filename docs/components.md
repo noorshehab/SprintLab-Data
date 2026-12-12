@@ -51,7 +51,7 @@ against pretrained population parameters — most via a one-sided 75% CI test
 | language | error(Q1 language) − error(Q4) | below population CI |
 | reasoning | error(Q1 reasoning) − error(Q4) | below CI |
 | flexibility | stay-error − switch-error across units | below CI |
-| attention_span | mean questions per window between rises in cumulative error (shorter = worse) | below CI |
+| attention_span | per match: answers before the final unbroken run of errors (where the in-match error rate starts rising for good) minus the span chance predicts at the student's accuracy, averaged over matches (lower = worse, 0 = no fading) | below CI |
 | working_memory | regular − high-load (>Q75 cognitive_load) error | below CI |
 | frustration | ±3-window error drop around isolated mistakes | below CI |
 | processing_speed | error(time pressure) − error(no pressure) | below CI |
@@ -126,6 +126,11 @@ without writing synthetic student state.
    (10). `update()` absorbs observed rewards per context bucket; the global
    count/mean/M2 statistics are persisted in `BanditContextStats` and reloaded
    into the bandit when the selection service is constructed.
+   Rewards come from every completed match (`POST /matches/{id}/complete`,
+   each player of a group): per question, the change in mastery on its skills
+   from before the match to after it, with the pre-match mastery as context
+   (`Match_Service.reward_match`). Skills without a value on both sides are
+   left out, so a new student's first match gives no reward.
 4. `Match_Service.set_match` applies ordering-only treatments, one helper
    per diagnosis: flexibility builds same-skill blocks (min 3, lesson
    fallback, random pool below 3) and interleaves them at levels 0-3;

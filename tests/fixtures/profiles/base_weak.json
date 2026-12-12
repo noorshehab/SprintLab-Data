@@ -34,7 +34,7 @@
   "working_memory": -0.05,
   "processing_speed": 0.0,
   "flexibility": 0.0,
-  "attention_span": 4.0,
+  "attention_span": 0.0,
   "reasoning": -0.05,
   "stress": 1.0,
   "impulsiveness": 0.1
@@ -75,8 +75,8 @@
   "engine_also_flags": {},
   "xfail": {
    "true_negatives": {
-    "reason": "attention_span: attention_span is the mean run of questions between errors, i.e. answers / errors = 1 / error rate: it cannot see errors piling up late in a match, only overall accuracy, so a uniformly weak student (~50% errors, span ~2) is flagged; changing it needs a new metric and new thresholds (N's call)",
-    "strict": true
+    "reason": "processing_speed: single-run noise: with 200 answers on 27 questions this metric's spread between runs is wider than the gap between this student and the cutoff (the cutoff is the impaired population's mean, so a student well clear of it on average still crosses it in some runs) (processing_speed 44%)",
+    "strict": false
    }
   },
   "calibration": {
@@ -84,7 +84,7 @@
    "matches": 20,
    "error_rate": 0.526,
    "fired": {
-    "attention_span": 1.0,
+    "attention_span": 0.1875,
     "flexibility": 0.125,
     "language": 0.0625,
     "processing_speed": 0.4375,
@@ -96,7 +96,7 @@
     "working_memory": 0.051,
     "processing_speed": -0.095,
     "flexibility": 0.047,
-    "attention": 1.911,
+    "attention": -0.012,
     "reasoning": -0.048,
     "frustration": -0.187,
     "stress_ratio": 1.074,

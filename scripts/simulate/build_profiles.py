@@ -69,9 +69,9 @@ TARGETS = {
     'working_memory': {'target_delta': -0.32, 'rule': 'ci', 'mean': -0.2232, 'std': 0.0479},
     'processing_speed': {'target_delta': -0.24, 'rule': 'ci', 'mean': -0.1226, 'std': 0.0782},
     'flexibility': {'target_delta': -0.15, 'rule': 'ci', 'mean': -0.0705, 'std': 0.0322},
-    # lower attention span is worse (engine direction); the doc's ">= +3.40"
-    # is the opposite direction and is not used
-    'attention_span': {'target_delta': 2.0, 'rule': 'ci', 'mean': 2.679, 'std': 0.546},
+    # per-match focus span vs chance, in questions: lower is worse, 0 = no
+    # fading (thresholds from scripts/behavioral_da/sustained_attention.py)
+    'attention_span': {'target_delta': -1.0, 'rule': 'ci', 'mean': -0.3651, 'std': 0.2688},
     'reasoning': {'target_delta': -0.30, 'rule': 'ci', 'mean': -0.1933, 'std': 0.0705},
     'stress': {'target_value': 2.5, 'rule': 'threshold', 'threshold': 2.0},
     'impulsiveness': {'target_value': 0.50, 'rule': 'threshold', 'threshold': 0.33},
@@ -84,11 +84,11 @@ EFFECT_FOR = {'language': 'language', 'working_memory': 'working_memory',
 #the IMPAIRED population for each diagnosis (the students weakest in it), so
 #the cutoff legitimately sits at that population's mean; a healthy student
 #sits well above it: no excess error on hard wording, heavy or high-pressure
-#questions, no switch cost, long error-free runs, threshold metrics far below
+#questions, no switch cost, no fading within a match, threshold metrics far below
 #their thresholds
 NON_DIAGNOSED = {
     'language': 0.0, 'working_memory': -0.05, 'processing_speed': 0.0,
-    'flexibility': 0.0, 'attention_span': 4.0, 'reasoning': -0.05,
+    'flexibility': 0.0, 'attention_span': 0.0, 'reasoning': -0.05,
     'stress': 1.0, 'impulsiveness': 0.10,
 }
 
@@ -96,9 +96,8 @@ HIGHER_ORDER = 'Bloom Understand or above'
 
 #mastery shift in population std units
 BASE_SHIFT = {'weak': -2.0, 'average': 0.0, 'excellent': 1.6}
-#single/combined profiles sit a little above the mean so their own penalty
-#does not push the overall error rate past the engine's attention cutoff
-#(attention_span is effectively the overall error rate; see the doc)
+#single/combined profiles sit a little above the mean (kept from when the
+#attention metric tracked overall accuracy, so the masteries stay comparable)
 DIAGNOSED_BASE_SHIFT = 1.0
 
 
@@ -292,11 +291,6 @@ METRIC_KEY = {'language': 'language', 'working_memory': 'working_memory',
               'frustration': 'frustration', 'stress': 'stress_ratio',
               'impulsiveness': 'impulse_error_rate'}
 
-ATTENTION_REASON = (
-    "attention_span is the mean run of questions between errors, i.e. answers / "
-    "errors = 1 / error rate: it cannot see errors piling up late in a match, "
-    "only overall accuracy, so a uniformly weak student (~50% errors, span ~2) "
-    "is flagged; changing it needs a new metric and new thresholds (N's call)")
 NOISE_REASON = (
     "single-run noise: with 200 answers on 27 questions this metric's spread "
     "between runs is wider than the gap between this student and the cutoff "
@@ -319,9 +313,9 @@ WEAK_TP_REASON = {
                     "shrinks the switch-vs-stay difference"),
 }
 ALSO_REASON = {
-    'attention_span': ("attention_span tracks overall accuracy (mean run between "
-                       "errors); this profile's extra errors put it past the "
-                       "population mean"),
+    'attention_span': ("this profile's penalties land more often on the questions "
+                       "that end a match (stress cascades after a late error, "
+                       "rushing), which reads as fading within the match"),
     'reasoning': ("reasoning_level comes from Bloom level and logical steps; the "
                   "questions this profile misses are mostly high-Bloom ones"),
     'language': ("the language_challenging questions in this set are also among "
@@ -397,8 +391,7 @@ def apply_expectations(p: dict, calibration: dict) -> None:
         # the doc expects no diagnosis at all: collateral is a failure
         exp['engine_also_flags'] = {}
         if also:
-            reasons = '; '.join(f'{d}: ' + (ATTENTION_REASON if d == 'attention_span'
-                                            else also[d]) for d in sorted(also))
+            reasons = '; '.join(f'{d}: {also[d]}' for d in sorted(also))
             exp['xfail']['true_negatives'] = _xfail(reasons, True)
         elif marginal:
             exp['xfail']['true_negatives'] = _xfail(

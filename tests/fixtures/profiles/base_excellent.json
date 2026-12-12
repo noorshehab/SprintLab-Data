@@ -34,7 +34,7 @@
   "working_memory": -0.05,
   "processing_speed": 0.0,
   "flexibility": 0.0,
-  "attention_span": 4.0,
+  "attention_span": 0.0,
   "reasoning": -0.05,
   "stress": 1.0,
   "impulsiveness": 0.1
@@ -72,7 +72,7 @@
     "working_memory": 0.035,
     "processing_speed": 0.016,
     "flexibility": -0.005,
-    "attention": 8.602,
+    "attention": 0.017,
     "reasoning": 0.005,
     "frustration": -0.012,
     "stress_ratio": 0.402,

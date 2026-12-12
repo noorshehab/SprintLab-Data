@@ -32,10 +32,10 @@
   {
    "type": "attention_span",
    "severity": "moderate",
-   "target_delta": 2.0,
+   "target_delta": -1.0,
    "rule": "ci",
-   "mean": 2.679,
-   "std": 0.546
+   "mean": -0.3651,
+   "std": 0.2688
   }
  ],
  "non_diagnosed_targets": {
@@ -70,7 +70,7 @@
   },
   "xfail": {
    "true_positives": {
-    "reason": "attention_span fires in 75% of calibration runs: effect too weak on this set",
+    "reason": "attention_span fires in 62% of calibration runs: effect too weak on this set",
     "strict": false
    }
   },
@@ -79,7 +79,7 @@
    "matches": 20,
    "error_rate": 0.396,
    "fired": {
-    "attention_span": 0.75,
+    "attention_span": 0.625,
     "flexibility": 0.25,
     "frustration": 0.0625,
     "processing_speed": 0.0625,
@@ -91,7 +91,7 @@
     "working_memory": 0.009,
     "processing_speed": 0.019,
     "flexibility": 0.038,
-    "attention": 2.468,
+    "attention": -0.642,
     "reasoning": -0.035,
     "frustration": -0.173,
     "stress_ratio": 1.256,

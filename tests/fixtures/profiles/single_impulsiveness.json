@@ -1,0 +1,98 @@
+{
+ "profile_id": "single_impulsiveness",
+ "archetype": "Single diagnosis - Impulse",
+ "description": "Average student who rushes: on questions with an impulsive distractor they often grab it, answering in ~0.4x the expected time.",
+ "source": "treatments_layout",
+ "base": "average",
+ "latent_masteries": {
+  "SKILL_ACIDS_ALKALIS_NEUTRALISATION": 0.83,
+  "SKILL_AEROBIC_VS_ANAEROBIC_WORD_EQUATIONS": 0.85,
+  "SKILL_BACTERIAL_ANAEROBIC_RESPIRATION": 0.78,
+  "SKILL_BILE_AND_PH_NEUTRALISATION": 0.78,
+  "SKILL_BOILING_POINT_INTERMOLECULAR_FORCES": 0.79,
+  "SKILL_CARBON_DIOXIDE_LIMEWATER_TEST": 0.81,
+  "SKILL_ELECTRODE_REDOX_REACTIONS": 0.78,
+  "SKILL_EXPERIMENTAL_CONTROLS": 0.83,
+  "SKILL_HUMAN_ANAEROBIC_RESPIRATION": 0.81,
+  "SKILL_NUTRITION_ASSIMILATION_DEFINITIONS": 0.85,
+  "SKILL_PETROLEUM_FRACTIONS": 0.73,
+  "SKILL_PHOTOSYNTHESIS_LIMITING_REQUIREMENTS": 0.84,
+  "SKILL_REDOX_ELECTRON_TRANSFER": 0.78,
+  "SKILL_YEAST_FERMENTATION_GAS_TEST": 0.74,
+  "u1.l1.o1.sc_density": 0.81,
+  "u1.l2.o1.sc_atomic_num": 0.72,
+  "u1.l2.o1.sc_config": 0.81,
+  "u2.l1.o1.sc_pe_ke": 0.79,
+  "u2.l2.o1.sc_conservation": 0.78,
+  "u2.l3.o1.sc_heat_transfer": 0.83,
+  "u3.l1.o1.sc_taxonomy": 0.88,
+  "u3.l2.o1.sc_adaptation": 0.8
+ },
+ "diagnoses": [
+  {
+   "type": "impulsiveness",
+   "severity": "moderate",
+   "target_value": 0.5,
+   "rule": "threshold",
+   "threshold": 0.33
+  }
+ ],
+ "non_diagnosed_targets": {
+  "language": -0.13,
+  "working_memory": -0.2,
+  "processing_speed": -0.08,
+  "flexibility": -0.05,
+  "attention_span": 3.0,
+  "reasoning": -0.15,
+  "stress": 1.2
+ },
+ "behavioral_noise": {
+  "guess": 0.25,
+  "slip": 0.05
+ },
+ "content_gaps": {
+  "knowledge_absence": [],
+  "weak_prior_knowledge": [],
+  "gap_concept": []
+ },
+ "effects": {
+  "impulsiveness": {
+   "rush_probability": 0.3,
+   "time_multiplier": 0.4
+  }
+ },
+ "expected": {
+  "diagnoses": [
+   "impulsiveness"
+  ],
+  "engine_also_flags": {
+   "attention_span": "attention_span tracks overall accuracy (mean run between errors); this profile's extra errors put it past the population mean",
+   "reasoning": "reasoning_level comes from Bloom level and logical steps; the questions this profile misses are mostly high-Bloom ones"
+  },
+  "xfail": {},
+  "calibration": {
+   "seeds": 8,
+   "matches": 20,
+   "error_rate": 0.378,
+   "fired": {
+    "attention_span": 0.375,
+    "flexibility": 0.25,
+    "impulsiveness": 1.0,
+    "language": 0.125,
+    "reasoning": 0.5
+   },
+   "mean_metrics": {
+    "language": -0.116,
+    "working_memory": -0.123,
+    "processing_speed": NaN,
+    "flexibility": -0.007,
+    "attention": 2.663,
+    "reasoning": -0.195,
+    "frustration": -0.12,
+    "stress_ratio": 1.105,
+    "impulse_error_rate": 0.638
+   },
+   "bkt_mae": 0.375
+  }
+ }
+}

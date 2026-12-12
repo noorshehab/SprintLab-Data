@@ -31,6 +31,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
+from pathlib import Path
 
 PROFILES = ('average', 'weak', 'stress', 'impulsive', 'attention', 'working_memory')
 
@@ -267,13 +268,82 @@ def seed_questions(api: Api, count: int, tag: str):
     return result.get('NumInserted', 0)
 
 
+#--- Treatments Layout profiles (tests/fixtures/profiles) ----------------------
+
+class _ApiClient:
+    """Adapter so scripts/simulate/play.py can drive this script's Api."""
+
+    def __init__(self, api: Api):
+        self.api = api
+
+    def post(self, path, body=None):
+        return self.api.post(path, body)
+
+    def get(self, path, params=None):
+        return self.api.get(path, params=params)
+
+
+def run_fixture_profiles(api: Api, profiles: list, tags: dict, matches: int,
+                         tag: str, seed: int) -> list:
+    from simulate.play import play_student
+
+    runs = []
+    client = _ApiClient(api)
+    for i, profile in enumerate(profiles):
+        pid = profile['profile_id']
+        run = StudentRun(f'{tag}-{pid}', pid)
+        runs.append(run)
+        try:
+            logs = play_student(client, run.student_id, profile, tags, matches,
+                                seed=seed + i)
+            run.answered = sum(len(m) for m in logs)
+            run.matches = sum(1 for m in logs if m)
+            empty = sum(1 for m in logs if not m)
+            history = api.get(f'/students/{run.student_id}/diagnoses/history',
+                              params={'window': 1}).get('history') or [{}]
+            latest = set(history[-1].get('diagnoses') or [])
+            exp = profile['expected']
+            known = (exp.get('xfail') or {}).get('true_positives')
+            for diagnosis in exp['diagnoses']:
+                if diagnosis in latest:
+                    run.check(True, f'diagnosed {diagnosis}')
+                elif known:
+                    run.skip(f'diagnosed {diagnosis}', 'known engine gap: ' + known[:90])
+                else:
+                    run.check(False, f'diagnosed {diagnosis}', f'latest run={sorted(latest)}')
+            allowed = set(exp['diagnoses']) | set(exp['engine_also_flags'])
+            extra = latest - allowed
+            if extra and (exp.get('xfail') or {}).get('true_negatives'):
+                run.skip('no unrelated diagnoses', 'known engine gap: ' + ', '.join(sorted(extra)))
+            elif extra:
+                # one run is noisy: each CI metric false-flags ~10-25% of single
+                # runs on this set (docs/test_profiles.md); the pytest suite
+                # checks true negatives over several runs instead
+                run.checks.append(('WARN', 'no unrelated diagnoses',
+                                   f'unexpected in this run={sorted(extra)}'))
+            else:
+                run.check(True, 'no unrelated diagnoses')
+            run.check(run.answered >= 100, '100+ answers',
+                      f'{run.answered} answers' + (f', {empty} empty matches' if empty else ''))
+        except Exception as exc:
+            run.check(False, 'run completed', str(exc))
+        print(f'  {run.student_id}: {run.answered} answers in {run.matches} matches')
+    return runs
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--base-url', default='http://localhost:8000')
     parser.add_argument('--students', type=int, default=len(PROFILES),
                         help='students to run; profiles are assigned round-robin')
     parser.add_argument('--profiles', default=','.join(PROFILES),
-                        help=f'comma list from: {", ".join(PROFILES)}')
+                        help=f'comma list from: {", ".join(PROFILES)}; or a profile '
+                             'file/folder such as tests/fixtures/profiles')
+    parser.add_argument('--question-set', default='',
+                        help='load a question set (e.g. tests/fixtures/questions/test_set.json) '
+                             'first: curriculum + questions (fresh local servers only)')
+    parser.add_argument('--matches', type=int, default=12,
+                        help='matches per student when --profiles is a fixture path')
     parser.add_argument('--answers', type=int, default=130,
                         help='answers per student (first diagnosis needs 100)')
     parser.add_argument('--seed-questions', type=int, default=0,
@@ -281,10 +351,17 @@ def main(argv=None) -> int:
     parser.add_argument('--seed', type=int, default=42)
     args = parser.parse_args(argv)
 
-    profiles = [p.strip() for p in args.profiles.split(',') if p.strip()]
-    bad = [p for p in profiles if p not in PROFILES]
-    if bad:
-        parser.error(f'unknown profiles: {bad}')
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    fixture_profiles = None
+    if Path(args.profiles).exists():
+        from simulate.play import load_profiles
+        fixture_profiles = load_profiles(args.profiles)
+        profiles = []
+    else:
+        profiles = [p.strip() for p in args.profiles.split(',') if p.strip()]
+        bad = [p for p in profiles if p not in PROFILES]
+        if bad:
+            parser.error(f'unknown profiles: {bad}')
 
     api = Api(args.base_url)
     rng = random.Random(args.seed)
@@ -297,6 +374,13 @@ def main(argv=None) -> int:
         return 1
     if args.seed_questions:
         print(f'seeded {seed_questions(api, args.seed_questions, tag)} questions')
+    tags = {}
+    if args.question_set:
+        from simulate.play import load_question_set, seed_question_set
+        qset = load_question_set(args.question_set)
+        tags = qset.get('sim_tags') or {}
+        print(f'loaded {seed_question_set(_ApiClient(api), qset)} questions from '
+              f'{args.question_set}')
 
     available_hints: dict[str, list[str]] = {}
     for diagnosis in (*HINT_DIAGNOSES, 'stress'):
@@ -304,7 +388,9 @@ def main(argv=None) -> int:
         available_hints[diagnosis] = [h['hintId'] for h in hints]
 
     runs = []
-    for i in range(args.students):
+    if fixture_profiles is not None:
+        runs = run_fixture_profiles(api, fixture_profiles, tags, args.matches, tag, args.seed)
+    for i in range(0 if fixture_profiles is not None else args.students):
         profile = profiles[i % len(profiles)]
         run = StudentRun(f'{tag}-{profile}-{i}', profile)
         runs.append(run)

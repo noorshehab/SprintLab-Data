@@ -1,0 +1,90 @@
+{
+ "profile_id": "base_average",
+ "archetype": "No diagnosis - Average",
+ "description": "Population-mean masteries, a couple of concept gaps, no behavioral deficit.",
+ "source": "treatments_layout",
+ "base": "average",
+ "latent_masteries": {
+  "SKILL_ACIDS_ALKALIS_NEUTRALISATION": 0.69,
+  "SKILL_AEROBIC_VS_ANAEROBIC_WORD_EQUATIONS": 0.74,
+  "SKILL_BACTERIAL_ANAEROBIC_RESPIRATION": 0.63,
+  "SKILL_BILE_AND_PH_NEUTRALISATION": 0.69,
+  "SKILL_BOILING_POINT_INTERMOLECULAR_FORCES": 0.69,
+  "SKILL_CARBON_DIOXIDE_LIMEWATER_TEST": 0.73,
+  "SKILL_ELECTRODE_REDOX_REACTIONS": 0.69,
+  "SKILL_EXPERIMENTAL_CONTROLS": 0.69,
+  "SKILL_HUMAN_ANAEROBIC_RESPIRATION": 0.6,
+  "SKILL_NUTRITION_ASSIMILATION_DEFINITIONS": 0.68,
+  "SKILL_PETROLEUM_FRACTIONS": 0.7,
+  "SKILL_PHOTOSYNTHESIS_LIMITING_REQUIREMENTS": 0.62,
+  "SKILL_REDOX_ELECTRON_TRANSFER": 0.66,
+  "SKILL_YEAST_FERMENTATION_GAS_TEST": 0.63,
+  "u1.l1.o1.sc_density": 0.7,
+  "u1.l2.o1.sc_atomic_num": 0.59,
+  "u1.l2.o1.sc_config": 0.6,
+  "u2.l1.o1.sc_pe_ke": 0.64,
+  "u2.l2.o1.sc_conservation": 0.57,
+  "u2.l3.o1.sc_heat_transfer": 0.73,
+  "u3.l1.o1.sc_taxonomy": 0.64,
+  "u3.l2.o1.sc_adaptation": 0.69
+ },
+ "diagnoses": [],
+ "non_diagnosed_targets": {
+  "language": -0.13,
+  "working_memory": -0.2,
+  "processing_speed": -0.08,
+  "flexibility": -0.05,
+  "attention_span": 3.0,
+  "reasoning": -0.15,
+  "stress": 1.2,
+  "impulsiveness": 0.2
+ },
+ "behavioral_noise": {
+  "guess": 0.25,
+  "slip": 0.05
+ },
+ "content_gaps": {
+  "knowledge_absence": [],
+  "weak_prior_knowledge": [],
+  "gap_concept": [
+   "u1.l2.o1.sc_atomic_num",
+   "u3.l2.o1.sc_adaptation"
+  ]
+ },
+ "effects": {
+  "gap_concept": {
+   "extra_error": 0.25
+  }
+ },
+ "expected": {
+  "diagnoses": [],
+  "engine_also_flags": {},
+  "xfail": {
+   "true_negatives": "the engine's CI cutoff sits at the population mean (+0.002: the standard error uses n~2,900), so a student at the mean is flagged about half the time on every CI metric; the doc's 'mean +/- 0.5 std' true-negative band is half inside the flagged region (here: working_memory)"
+  },
+  "calibration": {
+   "seeds": 8,
+   "matches": 20,
+   "error_rate": 0.331,
+   "fired": {
+    "attention_span": 0.125,
+    "flexibility": 0.25,
+    "language": 0.25,
+    "reasoning": 0.25,
+    "working_memory": 0.375
+   },
+   "mean_metrics": {
+    "language": -0.133,
+    "working_memory": -0.202,
+    "processing_speed": NaN,
+    "flexibility": 0.01,
+    "attention": 3.034,
+    "reasoning": -0.132,
+    "frustration": -0.109,
+    "stress_ratio": 1.079,
+    "impulse_error_rate": 0.116
+   },
+   "bkt_mae": 0.337
+  }
+ }
+}

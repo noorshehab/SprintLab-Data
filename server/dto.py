@@ -1,6 +1,7 @@
 """Entity -> DTO serializers (whitelisted fields, never raw entities)."""
 from __future__ import annotations
 import math
+import json
 from typing import Any
 
 OPTION_DTO_FIELDS = [
@@ -58,6 +59,14 @@ def question_dto(q: Any) -> dict[str, Any]:
         out[field] = _scalar(getattr(q, field, None))
     # serialize options
     out['options'] = [_serialize_option(opt) for opt in getattr(q, 'options', [])]
+    if getattr(q, 'atlas_source', None) is not None:
+        # Typed answer structure and original Atlas IDs are never flattened.
+        # Pydantic serializes Decimal as a string inside an Any response model.
+        # Re-read the retained JSON so its numeric contract remains numeric.
+        source = json.loads(q.atlas_source_json)
+        out['atlasDefinition'] = source
+        out['timerSeconds'] = source['timerSeconds']
+        out['analyticsReady'] = q.analytics_ready
     return out
 
 

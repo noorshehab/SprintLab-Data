@@ -432,6 +432,10 @@ class Question(Base):
     
     def get_atts(self) -> dict:
         atts = self.attrs.get_atts()
+        if getattr(self, 'atlas_source', None) is not None:
+            # The legacy attrs serializer coerces missing flags to false.
+            # Imported source has no derived language diagnosis yet.
+            atts['language_challenging'] = self.attrs.language_challenging
         atts["question_text"] = self.question_text
         return atts
 

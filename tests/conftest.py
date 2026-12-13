@@ -9,6 +9,7 @@ import numpy as np
 #tests opt back in explicitly when they exercise the semantic paths
 os.environ.setdefault('USE_SCIBERT_NER', '0')
 os.environ['STORAGE_MODE'] = 'memory'
+os.environ['CATALOG_ENABLED'] = 'false'
 #never call the real LLM from the suite, even if a developer's shell or .env
 #has a key; post-feedback tests inject a fake client explicitly.
 #Data_service runs load_dotenv() on import, which does not override values

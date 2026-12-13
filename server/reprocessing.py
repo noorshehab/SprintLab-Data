@@ -16,6 +16,8 @@ def _corpus_frame(data_service):
     """Rebuild the source-style metadata frame from stored questions."""
     rows = []
     for q in data_service.list_questions():
+        if getattr(q, 'analytics_ready', True) is False:
+            continue
         rows.append({
             'question_id': q.id,
             'question_text': q.question_text or '',
@@ -43,6 +45,8 @@ def _write_back(data_service, enriched) -> int:
     by_id = {str(row['question_id']): row for _, row in enriched.iterrows()}
     written = 0
     for q in data_service.list_questions():
+        if getattr(q, 'analytics_ready', True) is False:
+            continue
         row = by_id.get(str(q.id))
         if row is None:
             continue
@@ -69,6 +73,8 @@ def _write_back(data_service, enriched) -> int:
 def _skill_ids(data_service) -> list[str]:
     ids = set()
     for q in data_service.list_questions():
+        if getattr(q, 'analytics_ready', True) is False:
+            continue
         if q.skill_cluster_id:
             ids.add(str(q.skill_cluster_id))
         ids.update(str(s) for s in (q.skill_ids or []))

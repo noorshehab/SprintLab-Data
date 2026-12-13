@@ -14,6 +14,7 @@ from typing import Any, Optional
 from fastapi import BackgroundTasks, FastAPI, HTTPException
 
 from server import dto, pipelines
+from server.catalog import CatalogBodyLimit, catalog_router
 from server.schemas import (
     AnswerAccepted, BatchResult, ContentGapsOut, CurriculumCreated,
     DiagnosesHistoryOut, DiagnosesOut, DiagnosticsAccepted, DiagnosticsRun,
@@ -27,6 +28,8 @@ from services.Data_service import Data_Service
 from services.LearningAnalytics import LearningAnalytics
 from services.log_setup import get_logger
 from services.storage.match_store import JobStore, MatchStore
+from services.catalog.store import CatalogStore
+from services.catalog.validation import CatalogError
 
 log = get_logger('api')
 
@@ -62,6 +65,21 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title='SprintLab API', version='0.1.0', lifespan=lifespan)
+
+
+def _catalog_store():
+    service = runtime.get('data_service')
+    return service.repository if service is not None and isinstance(service.repository, CatalogStore) else None
+
+
+app.add_middleware(CatalogBodyLimit)
+app.include_router(catalog_router(_catalog_store))
+
+
+@app.exception_handler(CatalogError)
+async def catalog_error_handler(request, exc):
+    from fastapi.responses import JSONResponse
+    return JSONResponse({'detail': str(exc)}, status_code=exc.status)
 
 
 def _rt() -> dict:

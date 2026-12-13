@@ -334,6 +334,10 @@ class LearningAnalytics:
             return False
 
     def _calculate_error(self, question, response) -> bool:
+        source = getattr(question, 'atlas_source', None)
+        if source is not None:
+            from services.catalog.source import grade_source
+            return not grade_source(source, response)
         question_type = getattr(question, 'question_type', 'mcq')
         normalized = str(question_type or 'mcq').strip().lower()
 

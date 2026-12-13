@@ -1,5 +1,14 @@
 ﻿# Atlas catalog integration for SprintLab Data
 
+Staging deployment verified 2026-12-13: feature commit `b2cb089`, runtime image
+`noxed-catalog/data:b2cb089`, with private ingestion enabled for `staging` and
+dedicated durable `Noxed_Catalog_Staging` storage. Existing native staging data was
+retained. No question release was approved automatically and production was not
+changed. This is a manual feature rollout; integrate the feature source and retain
+the catalog variables before the next normal CI deployment, which currently
+rewrites its `.env`. Private runtime configuration and backups are retained on the
+host under `/opt/noxed-staging/catalog-release-20261213`.
+
 Atlas owns authored content and shared identities. This feature receives an immutable
 publication into a durable catalog database, validates every dependency, and returns
 `ready` only after the complete local transaction commits. Backend activation is a

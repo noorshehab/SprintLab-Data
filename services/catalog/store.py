@@ -43,6 +43,13 @@ assets = Table('catalog_asset', metadata,
 references = Table('catalog_reference', metadata,
                    Column('id', String(36), primary_key=True), Column('kind', String(16), nullable=False),
                    Column('raw', long_text, nullable=False))
+# Text-derived analytics (services/catalog/analytics.py), keyed by the Atlas
+# question id and overlaid on read; the Atlas source rows are never changed.
+question_analytics = Table('catalog_question_analytics', metadata,
+                           Column('question_id', String(36), primary_key=True),
+                           Column('raw', long_text, nullable=False),
+                           Column('source_hash', String(64), nullable=False),
+                           Column('version', String(16), nullable=False))
 children = Table('catalog_answer_owner', metadata,
                  Column('kind', String(16), primary_key=True),
                  Column('id', String(80).with_variant(VARCHAR(80, collation='utf8mb4_bin'), 'mysql'), primary_key=True),
@@ -293,17 +300,79 @@ class CatalogStore:
     def __getattr__(self, name):
         return getattr(self.native, name)
 
+    def _imported(self, conn, ids=None):
+        """Projected catalog questions with their text analytics overlaid."""
+        from services.catalog.analytics import overlay
+        query, extra = select(questions), select(question_analytics)
+        if ids is not None:
+            query = query.where(questions.c.id.in_(ids))
+            extra = extra.where(question_analytics.c.question_id.in_(ids))
+        rows = {r['id']: r['raw'] for r in conn.execute(query).mappings()}
+        if not rows:
+            return {}
+        derived = {r['question_id']: json.loads(r['raw']) for r in conn.execute(extra).mappings()}
+        return {qid: overlay(project(raw), derived.get(qid)) for qid, raw in rows.items()}
+
     def get_question(self, q_ids):
         ids = [q_ids] if isinstance(q_ids, str) else q_ids
         with self.transaction() as conn:
-            rows = {r['id']: r['raw'] for r in conn.execute(select(questions).where(questions.c.id.in_(ids))).mappings()}
+            imported = self._imported(conn, ids)
         native = self.native.get_question(ids)
-        return [project(rows[qid]) if qid in rows else q for qid, q in zip(ids, native)]
+        return [imported[qid] if qid in imported else q for qid, q in zip(ids, native)]
 
     def list_questions(self):
         with self.transaction() as conn:
-            imported = {r['id']: project(r['raw']) for r in conn.execute(select(questions)).mappings()}
+            imported = self._imported(conn)
         return [q for q in self.native.list_questions() if q.id not in imported] + list(imported.values())
+
+    def enrich(self):
+        """(Re)compute text analytics for every committed catalog question.
+
+        Run after a release is finalised and by `catalog_admin enrich`
+        (backfill). Idempotent: rows are upserted; language_level is a quartile
+        over the catalog, so the whole catalog is recomputed each time."""
+        from services.catalog.analytics import VERSION, derive_text_analytics
+        with self.transaction() as conn:
+            rows = {r['id']: (r['raw'], r['hash']) for r in conn.execute(select(questions)).mappings()}
+        # NLP runs outside any transaction
+        derived = derive_text_analytics([project(raw) for raw, _ in rows.values()])
+        written = 0
+        with self.transaction() as conn:
+            for question_id, values in derived.items():
+                values_raw = json_text(values)
+                source_hash = rows[question_id][1]
+                old = self._one(conn, question_analytics, question_id=question_id)
+                if old is None:
+                    conn.execute(insert(question_analytics).values(
+                        question_id=question_id, raw=values_raw, source_hash=source_hash, version=VERSION))
+                elif (old['raw'], old['source_hash'], old['version']) != (values_raw, source_hash, VERSION):
+                    conn.execute(update(question_analytics).where(
+                        question_analytics.c.question_id == question_id).values(
+                        raw=values_raw, source_hash=source_hash, version=VERSION))
+                else:
+                    continue
+                written += 1
+        return dict(questions=len(rows), updated=written, version=VERSION)
+
+    def update_responses(self, student_id, responses):
+        """Answers to catalog questions are stored by the native repository,
+        whose Response table references its own question table (a MySQL
+        foreign key). Give each answered catalog question a hidden native row
+        first: id, skill, type and text only, no options or analytics. Reads
+        keep resolving the id to the catalog question."""
+        ids = sorted({str(r[2]) for r in responses})
+        with self.transaction() as conn:
+            imported = self._imported(conn, ids)
+        if imported:
+            present = dict(zip(imported, self.native.get_question(list(imported))))
+            for question_id, question in imported.items():
+                if present.get(question_id) is None:
+                    self.native.add_question(
+                        q_id=question_id, skill_cluster_id=question.skill_cluster_id,
+                        question_type=question.question_type, question_text=question.question_text,
+                        explanation='Atlas catalog question; content and grading live in the catalog.',
+                        unit_id=question.unit_id, lesson_id=question.lesson_id)
+        return self.native.update_responses(student_id, responses)
 
     def query(self, parameters):
         from services.storage.memory import InMemoryRepository
@@ -311,15 +380,35 @@ class CatalogStore:
         view = InMemoryRepository()
         conditions = [parameters] if isinstance(parameters, dict) else parameters or []
         with self.transaction() as conn:
-            imported = {r['id']: project(r['raw']) for r in conn.execute(select(questions)).mappings()}
-        # The legacy query helper treats absent numeric analytics as zero. Do not
-        # let that invent derived facts for catalog records awaiting enrichment.
-        view.questions = {key: q for key, q in imported.items() if all(
-            (resolve_attribute(c.get('Attribute')) or str(c.get('Attribute'))) not in vars(q.attrs)
-            or getattr(q, resolve_attribute(c.get('Attribute')) or str(c.get('Attribute')), None) is not None
-            for c in conditions)}
+            imported = self._imported(conn)
+
+        def unknown(q, condition):
+            name = resolve_attribute(condition.get('Attribute')) or str(condition.get('Attribute'))
+            return name in vars(q.attrs) and getattr(q.attrs, name, None) is None
+
+        def in_topic(q, condition):
+            topic = condition.get('Topic')
+            if topic is None or str(topic).lower() in ('general', 'all', 'skill_cluster_id'):
+                return True
+            skills = {str(s) for s in (getattr(q, 'skill_ids', None) or [])}
+            return str(topic) == str(q.skill_cluster_id) or str(topic) in skills
+
+        def passes(key, q):
+            # A value the catalog record does not have yet (no author input,
+            # not enriched) is unknown: it neither matches nor excludes. Only
+            # the skill scope (Topic) of such a condition still applies.
+            # (Excluding them dropped every catalog question for any student
+            # with a treatment; the legacy helper would instead read them as 0.)
+            known = [c for c in conditions if not unknown(q, c)]
+            if not all(in_topic(q, c) for c in conditions if unknown(q, c)):
+                return False
+            if not known:
+                return True
+            view.questions = {key: q}
+            return key in view.query(known)
+
         result = {key: q for key, q in self.native.query(parameters).items() if key not in imported}
-        result.update(view.query(parameters))
+        result.update({key: q for key, q in imported.items() if passes(key, q)})
         return result
 
     def add_question(self, **kwargs):

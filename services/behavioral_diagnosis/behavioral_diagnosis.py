@@ -124,7 +124,9 @@ def reasoning(df):
 def language(df):
     if 'language_challenging' not in df.columns:
         return np.nan
-    challenging = df['language_challenging'].fillna(False).astype(bool)
+    # questions whose flag is unknown (None) are in neither group
+    df = df[df['language_challenging'].notna()]
+    challenging = df['language_challenging'].astype(bool)
     hard_error = df[challenging]['error'].mean()
     plain_error = df[~challenging]['error'].mean()
     if pd.isna(hard_error) or pd.isna(plain_error):

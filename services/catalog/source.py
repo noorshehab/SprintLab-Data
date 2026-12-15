@@ -96,6 +96,27 @@ def validate_source(raw, question_id, manifest=None):
     return source
 
 
+def gradable(source):
+    """True when grade_source can mark an answer right: the typed answer
+    data for the question's type is present (validate_source enforces this on
+    import; checked again here because selection must never serve a question
+    every answer to which would be stored as correct)."""
+    kind = source.get('questionType')
+    if kind == 'MCQ':
+        return sum(1 for c in source.get('choices') or [] if c.get('isCorrect') is True) == 1
+    if kind == 'TrueOrFalse':
+        return type(source.get('correctAnswer')) is bool
+    if kind == 'FillBlank':
+        return bool(source.get('acceptedAnswers'))
+    if kind == 'Ordering':
+        return len(source.get('items') or []) >= 2
+    if kind == 'MatchingPairs':
+        return bool(source.get('pairs'))
+    if kind == 'DragAndDrop':
+        return bool(source.get('options')) and bool(source.get('blankAnswers'))
+    return False
+
+
 def grade_source(source, response):
     """Exact typed grading; no string flattening or synthetic answer identities.
 

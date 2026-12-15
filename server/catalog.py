@@ -2,7 +2,9 @@
 import hmac
 import os
 
-from fastapi import APIRouter, FastAPI, HTTPException, Request
+import logging
+
+from fastapi import APIRouter, BackgroundTasks, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from services.catalog.validation import CatalogError, MAX_BODY, parse, require
@@ -32,6 +34,17 @@ class CatalogBodyLimit:
             return buffered.pop(0) if buffered else await receive()
 
         return await self.app(scope, replay, send)
+
+
+log = logging.getLogger('sprintlab.catalog')
+
+
+def enrich_quietly(store):
+    try:
+        log.info('catalog text analytics | %s', store.enrich())
+    except Exception as error:
+        log.error('catalog text analytics failed (%s); run python -m server.catalog_admin enrich',
+                  type(error).__name__)
 
 
 def catalog_router(store_provider, enabled=None, api_key=None):
@@ -77,10 +90,16 @@ def catalog_router(store_provider, enabled=None, api_key=None):
         return invoke(lambda: store.chunk(publication_id, index, value.get('chunkJson'), value.get('chunkSha256')))
 
     @router.post('/releases/{publication_id}/finalize')
-    async def finalize(publication_id: str, request: Request):
+    async def finalize(publication_id: str, request: Request, background: BackgroundTasks):
         store = authorize(request)
         require(not await request.body(), 'Finalize requires an empty body.')
-        return invoke(lambda: store.finalize(publication_id))
+        receipt = invoke(lambda: store.finalize(publication_id))
+        if receipt.get('status') == 'ready':
+            # text analytics for the language diagnosis, after the commit and
+            # after the response; a failure leaves the release ready and is
+            # repaired by `python -m server.catalog_admin enrich`
+            background.add_task(enrich_quietly, store)
+        return receipt
 
     @router.get('/releases/{publication_id}')
     def status(publication_id: str, request: Request):

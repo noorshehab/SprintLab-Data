@@ -95,8 +95,11 @@ class behavioral_diagnosis_engine:
             row['error'] = int(bool(error))
             row['response_time'] = response_time
             # language and processing speed read these pipeline-set fields
-            row['language_challenging'] = bool(
-                getattr(question, 'language_challenging', False))
+            # None = not known yet (an Atlas catalog question before text
+            # enrichment): language() leaves it out of both groups rather
+            # than counting it as plain
+            challenging = getattr(question, 'language_challenging', False)
+            row['language_challenging'] = None if challenging is None else bool(challenging)
             row['time_pressure_index'] = getattr(question, 'time_pressure_index', None)
             # working_memory_delta reads `cognitive_load`; get_atts() only
             # carries `cognitive_load_index` (what MySQL stores), so without

@@ -7,6 +7,7 @@ import numpy as np
 import sys
 import os
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+from services.question_defaults import bkt_params
 from services.log_setup import get_logger
 from services.answer_tagging import normalize_atags
 from services.knowledge_tracing.BKT import next_response,update_prior
@@ -113,7 +114,8 @@ class knowledge_tracing_engine:
             response=responses[response_index]
             for kc_id in question.get_skills():
                 prior = priors.get(kc_id, 0.5)
-                new_prior = update_prior(prior, question.p_g, question.p_s, question.p_t, response)
+                # missing parameters (unenriched questions) -> neutral defaults
+                new_prior = update_prior(prior, *bkt_params(question), response)
                 new_prior = max(0.01, min(0.99, new_prior))
                 log.debug("update_student_priors | student_id=%s skill=%s prior %.3f -> %.3f",
                           student_id,kc_id,prior,new_prior)
@@ -146,7 +148,8 @@ class knowledge_tracing_engine:
         # Average priors across all KCs in the question
         avg_prior = np.mean([priors.get(kc_id, 0.5) for kc_id in question.get_skills()])
         
-        p_C, pred = next_response(avg_prior, question.p_g, question.p_s)
+        guess, slip, _ = bkt_params(question)
+        p_C, pred = next_response(avg_prior, guess, slip)
         log.debug("predict_response | student_id=%s q_id=%s avg_prior=%.3f p_C=%.3f",
                   student_id,q_id,avg_prior,p_C)
         return p_C, pred

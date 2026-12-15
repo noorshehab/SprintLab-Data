@@ -9,6 +9,10 @@ import numpy as np
 #tests opt back in explicitly when they exercise the semantic paths
 os.environ.setdefault('USE_SCIBERT_NER', '0')
 os.environ['STORAGE_MODE'] = 'memory'
+#the suite runs in the default (full) analytics mode whatever a developer's
+#shell or .env sets; mode tests set it explicitly
+os.environ['ANALYTICS_MODE'] = 'full'
+os.environ['ENABLED_DIAGNOSES'] = ''
 #never call the real LLM from the suite, even if a developer's shell or .env
 #has a key; post-feedback tests inject a fake client explicitly.
 #Data_service runs load_dotenv() on import, which does not override values

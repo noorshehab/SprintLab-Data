@@ -54,6 +54,11 @@ MUST_NOT = {
     'impulsive': {'stress'},
 }
 HINT_DIAGNOSES = ('working_memory', 'flexibility', 'language', 'impulsiveness')
+#every behavioral diagnosis; a server that does not report its analytics mode
+#(older than ANALYTICS_MODE) runs them all
+ALL_DIAGNOSES = frozenset({'reasoning', 'language', 'flexibility', 'attention_span',
+                           'frustration', 'working_memory', 'processing_speed',
+                           'stress', 'impulsiveness'})
 
 
 #--- HTTP --------------------------------------------------------------------
@@ -198,17 +203,28 @@ def play_match(api: Api, run: StudentRun, rng: random.Random):
     return match
 
 
-def verify(api: Api, run: StudentRun, available_hints: dict):
+def verify(api: Api, run: StudentRun, available_hints: dict,
+           enabled: frozenset = ALL_DIAGNOSES, mode: str = 'full'):
     profile = api.get(f'/students/{run.student_id}')
     diagnoses = set(profile.get('diagnoses') or [])
     treatments = profile.get('treatments') or []
     run.check(profile.get('responsesCount') == run.answered, 'responses stored',
               f"{profile.get('responsesCount')} of {run.answered}")
+    # BKT runs in every analytics mode
+    run.check(bool(profile.get('priors')), 'mastery tracked',
+              f"{len(profile.get('priors') or {})} skills")
 
+    # ANALYTICS_MODE: a profile's diagnosis is expected only if the server
+    # runs it, and nothing outside the enabled set may appear
+    outside = diagnoses - enabled
+    run.check(not outside, f'only diagnoses enabled in mode {mode}',
+              f'unexpected={sorted(outside)}' if outside else '')
     expected = EXPECTED[run.profile]
-    if expected:
+    if expected and expected in enabled:
         run.check(expected in diagnoses, f'diagnosed {expected}',
                   f'diagnoses={sorted(diagnoses)}')
+    elif expected:
+        run.skip(f'diagnosed {expected}', f'not enabled in mode {mode}')
     unexpected = MUST_NOT[run.profile] & diagnoses
     run.check(not unexpected, 'no unrelated stress/impulsiveness',
               f'unexpected={sorted(unexpected)}' if unexpected else '')
@@ -301,7 +317,8 @@ class _ApiClient:
 
 
 def run_fixture_profiles(api: Api, profiles: list, tags: dict, matches: int,
-                         tag: str, seed: int) -> list:
+                         tag: str, seed: int, enabled: frozenset = ALL_DIAGNOSES,
+                         mode: str = 'full') -> list:
     from simulate.play import play_student
 
     runs = []
@@ -323,8 +340,13 @@ def run_fixture_profiles(api: Api, profiles: list, tags: dict, matches: int,
             known = (exp.get('xfail') or {}).get('true_positives')
             if isinstance(known, dict):  # {'reason', 'strict'}
                 known = known.get('reason')
+            outside = latest - enabled
+            run.check(not outside, f'only diagnoses enabled in mode {mode}',
+                      f'unexpected={sorted(outside)}' if outside else '')
             for diagnosis in exp['diagnoses']:
-                if diagnosis in latest:
+                if diagnosis not in enabled:
+                    run.skip(f'diagnosed {diagnosis}', f'not enabled in mode {mode}')
+                elif diagnosis in latest:
                     run.check(True, f'diagnosed {diagnosis}')
                 elif known:
                     run.skip(f'diagnosed {diagnosis}', 'known engine gap: ' + known[:90])
@@ -338,7 +360,7 @@ def run_fixture_profiles(api: Api, profiles: list, tags: dict, matches: int,
                         f'; caught in {rate:.0%} of calibration runs' if rate is not None else '')
                     run.checks.append(('WARN', f'diagnosed {diagnosis}', detail))
             allowed = set(exp['diagnoses']) | set(exp['engine_also_flags'])
-            extra = latest - allowed
+            extra = (latest & enabled) - allowed
             if extra and (exp.get('xfail') or {}).get('true_negatives'):
                 run.skip('no unrelated diagnoses', 'known engine gap: ' + ', '.join(sorted(extra)))
             elif extra:
@@ -409,6 +431,10 @@ def main(argv=None) -> int:
     if not health.get('runtimeReady'):
         print(f'server not ready: {health}')
         return 1
+    mode = health.get('analyticsMode') or 'full'
+    enabled = frozenset(health['enabledDiagnoses']) if 'enabledDiagnoses' in health \
+        else ALL_DIAGNOSES
+    print(f'analytics mode: {mode} (diagnoses: {", ".join(sorted(enabled)) or "none"})')
     if args.seed_questions:
         print(f'seeded {seed_questions(api, args.seed_questions, tag)} questions')
     tags = {}
@@ -439,7 +465,8 @@ def main(argv=None) -> int:
 
     runs = []
     if fixture_profiles is not None:
-        runs = run_fixture_profiles(api, fixture_profiles, tags, args.matches, tag, args.seed)
+        runs = run_fixture_profiles(api, fixture_profiles, tags, args.matches, tag, args.seed,
+                                    enabled, mode)
     for i in range(0 if fixture_profiles is not None else args.students):
         profile = profiles[i % len(profiles)]
         run = StudentRun(f'{tag}-{profile}-{i}', profile)
@@ -448,7 +475,7 @@ def main(argv=None) -> int:
             api.post('/students', {'studentId': run.student_id})
             while run.answered < args.answers:
                 play_match(api, run, rng)
-            verify(api, run, available_hints)
+            verify(api, run, available_hints, enabled, mode)
         except Exception as exc:  # report and keep going with the next student
             run.check(False, 'run completed', str(exc))
         print(f'  {run.student_id}: {run.answered} answers in {run.matches} matches')

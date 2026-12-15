@@ -2,6 +2,7 @@ from __future__ import annotations
 #mediator for the question bandit has an instance of the data service
 import numpy as np
 from datetime import datetime
+from services.question_defaults import fill_difficulties
 from services.log_setup import get_logger
 from services.Data_service import Data_Service
 from services.question_bandit.Question_Selection_service import Question_Selection_Service
@@ -162,11 +163,13 @@ class Match_Service(Subscriber):
         return pre_hints
 
     def _build_questions(self, ideal_set) -> list:
-        q_objs=self.D_S.get_question(ideal_set['q_id'].tolist())
+        q_objs=[q for q in self.D_S.get_question(ideal_set['q_id'].tolist()) if q]
+        # unenriched questions (None difficulty) order as the match's median
+        difficulties=fill_difficulties(q.get_atts().get('difficulty_level') for q in q_objs)
         questions=[]
-        for q in q_objs:
+        for q, difficulty in zip(q_objs, difficulties):
             if q:
-                questions.append({'q':q,'difficulty':q.get_atts()['difficulty_level'],
+                questions.append({'q':q,'difficulty':difficulty,
                                   'unit':q.get_unit(),
                                   'skill_cluster_id':getattr(q,'skill_cluster_id',None),
                                   'lesson_id':getattr(q,'lesson_id',None)})

@@ -7,6 +7,7 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from services.log_setup import get_logger
 from services.answer_tagging import normalize_atags
 from services.behavioral_diagnosis.behavioral_diagnosis import diagnosis
+from services.analytics_mode import DIAG_FLAGS, analytics_mode, enabled_diagnoses
 
 log=get_logger('behavioral_diagnosis_engine')
 
@@ -35,6 +36,12 @@ class behavioral_diagnosis_engine:
             student_id, last_timestamp) >= self.REDIAGNOSIS_RESPONSE_WINDOW
 
     def diagnose_student(self, student_id:str, force:bool=False):
+        enabled = enabled_diagnoses()
+        if not enabled:
+            # ANALYTICS_MODE=bkt: BKT and the bandit only, no behavioral run
+            log.info("diagnose_student skipped | student_id=%s mode=%s (behavioral diagnosis off)",
+                     student_id, analytics_mode())
+            return None
         if not self.should_diagnose(student_id, force=force):
             log.info("diagnose_student skipped | student_id=%s force=%s responses=%s",
                      student_id, force,
@@ -52,6 +59,12 @@ class behavioral_diagnosis_engine:
 
         thresholds = self.data_service.get_diagnostic_thresholds() or {}
         result = diagnosis(df, thresholds)
+        # keep only the diagnoses this mode enables; metrics stay in the
+        # history for later, but a disabled diagnosis is never stored
+        result['diagnoses'] = [d for d in result['diagnoses'] if d in enabled]
+        for name, flag in DIAG_FLAGS.items():
+            if name not in enabled and flag in result.index:
+                result[flag] = False
 
         deltas = {k: result[k] for k in result.index if not k.endswith('_diag') and k != 'diagnoses'}
         timestamp = datetime.now().isoformat()

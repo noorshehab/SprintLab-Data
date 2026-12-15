@@ -11,6 +11,7 @@ import sys
 import os
 import pandas as pd
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+from services.analytics_mode import active_diagnoses, active_treatments
 from services.log_setup import get_logger
 from services.Entities import Question, SkillCluster, Student, PreHint, PostHint, Unit, Lesson, LearningObjective
 from services.Interfaces import SigletonMeta
@@ -219,6 +220,11 @@ class Data_Service(metaclass=SigletonMeta):
         return self.repository.get_priors_history(student_id, window)
 
     def get_diagnoses(self, student_id: str) -> list[str]:
+        # diagnoses switched off by ANALYTICS_MODE are ignored (still stored)
+        return active_diagnoses(self.repository.get_diagnoses(student_id))
+
+    def get_stored_diagnoses(self, student_id: str) -> list[str]:
+        """Every stored diagnosis, whatever ANALYTICS_MODE enables."""
         return self.repository.get_diagnoses(student_id)
 
     def get_diagnoses_history(self, student_id: str, window: int = 2) -> list[dict]:
@@ -228,7 +234,9 @@ class Data_Service(metaclass=SigletonMeta):
         return self.repository.get_content_gaps(student_id)
 
     def get_treatments(self, student_id: str) -> list[dict]:
-        return self.repository.get_treatments(student_id)
+        # rows of a diagnosis switched off by ANALYTICS_MODE are ignored;
+        # content-gap rows (diagnosis_id = skill id) always apply
+        return active_treatments(self.repository.get_treatments(student_id))
 
     def replace_treatments(self, student_id: str, treatments: list[dict]) -> None:
         self.repository.replace_treatments(student_id, treatments)

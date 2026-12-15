@@ -14,8 +14,51 @@
 | `SCIBERT_NER_MODEL` | unset | Fine-tuned token-classification checkpoint; authoritative when set |
 | `SCIBERT_SIM_THRESHOLD` | `0.55` | Semantic-match cutoff for off-lexicon words |
 | `DEMO_QUESTIONS_CSV` | the sprintlabfiles CSV | Question source for the demo |
+| `ANALYTICS_MODE` | `full` | Which analytics run: `full`, `bkt_language` or `bkt` (see Analytics mode below). An unknown value stops the server at startup. |
+| `ENABLED_DIAGNOSES` | unset | Optional comma list (or `none`) that overrides the mode's diagnoses, e.g. `language,stress` |
 
 Log output lives at `logs/sprintlab_log.txt` (rotating, 5 MB × 3 backups).
+
+## Analytics mode
+
+Questions that arrive without the author fields our pipeline needs
+(difficulty, Bloom level, logical steps, number of variables, tags), such as
+Atlas catalog imports today, cannot support the behavioral diagnosis. The mode
+lets the system run on mastery alone until they are tagged.
+
+| Mode | BKT + content gaps + bandit | Behavioral diagnoses |
+|---|---|---|
+| `full` (default) | yes | all of them (today's behaviour) |
+| `bkt_language` | yes | `language` only |
+| `bkt` | yes | none: the behavioral diagnosis does not run |
+
+- Defined in one place, `services/analytics_mode.py`; a mode is a set of
+  enabled diagnoses, so adding one is a single entry in `MODES`.
+- A disabled diagnosis is never stored by a new run. Diagnoses a student
+  already has for it are **ignored, not deleted**: `Data_Service.get_diagnoses`
+  and `get_treatments` filter them, so they drive no treatments, match
+  ordering, pre-hints, post-feedback or group profiles. Content-gap treatment
+  rows (from BKT) always apply. Switching back to `full` uses the stored
+  diagnoses again until the next diagnosis run replaces them; the diagnosis
+  history is untouched.
+- Post-feedback still runs in every mode; only its diagnosis-specific parts
+  (e.g. stress feedback) disappear with the diagnosis.
+- `GET /health` reports `analyticsMode` and `enabledDiagnoses`, and
+  `scripts/runthrough.py` reads them: it expects a profile's diagnosis only
+  when the server runs it, and checks nothing outside the enabled set appears.
+- Staging: set the repository variable `ANALYTICS_MODE` (Settings -> Secrets
+  and variables -> Actions -> Variables). `deploy_dev.yml` writes it into the
+  server's `.env` on every deploy; unset means `full`.
+- `bkt_language` works for a question only if it has `language_challenging`,
+  which our pipeline derives from the question text at ingestion. Questions
+  that skip the pipeline (Atlas catalog imports in PR #30) need the
+  text-derived part run on them first.
+
+**Questions with missing values** (`services/question_defaults.py`). In every
+mode, a question whose derived values are `None` is still served and answered:
+the bandit and match ordering use the median known difficulty of the same set
+of questions (0.5 if none is known), and BKT uses the pipeline's defaults
+p_t 0.017, p_s 0.1, p_g 0.3. The stored question is not changed.
 
 ## Running
 

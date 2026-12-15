@@ -21,6 +21,8 @@ env:
   REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
   LETSENCRYPT_EMAIL: ${{ vars.LETSENCRYPT_EMAIL }}
   OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+  # which analytics run: full | bkt_language | bkt (services/analytics_mode.py)
+  ANALYTICS_MODE: ${{ vars.ANALYTICS_MODE || 'full' }}
 
 jobs:
   tests:
@@ -41,7 +43,7 @@ jobs:
           username: ${{ vars.VM_USER || 'ubuntu' }}
           key: ${{ secrets.SSH_KEY_VM }}
           command_timeout: 30m
-          envs: DB_HOST,DB_PORT,DB_USER,DB_PASSWORD,DB_NAME,REPO_URL,LETSENCRYPT_EMAIL,OPENROUTER_API_KEY
+          envs: DB_HOST,DB_PORT,DB_USER,DB_PASSWORD,DB_NAME,REPO_URL,LETSENCRYPT_EMAIL,OPENROUTER_API_KEY,ANALYTICS_MODE
           script: |
             set -eu
 
@@ -72,6 +74,7 @@ jobs:
               printf 'DB_NAME=%s\n' "$DB_NAME"
               printf 'STORAGE_MODE=mysql\n'
               printf 'SPRINTLAB_LOG_CONSOLE=1\n'
+              printf 'ANALYTICS_MODE=%s\n' "${ANALYTICS_MODE:-full}"
               if [ -n "${OPENROUTER_API_KEY:-}" ]; then
                 printf 'OPENROUTER_API_KEY=%s\n' "$OPENROUTER_API_KEY"
                 printf 'POST_FEEDBACK_ENABLED=1\n'

@@ -26,6 +26,7 @@ from server.schemas import (
 from services.Data_service import Data_Service
 from services.LearningAnalytics import LearningAnalytics
 from services.log_setup import get_logger
+from services.analytics_mode import describe as analytics_mode_info
 from services.storage.match_store import JobStore, MatchStore
 
 log = get_logger('api')
@@ -46,6 +47,10 @@ runtime: dict[str, Any] = {}
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # fail at startup on a mistyped ANALYTICS_MODE / ENABLED_DIAGNOSES
+    # rather than silently running every diagnosis
+    mode = analytics_mode_info()
+    log.info("analytics mode | %s", mode)
     data_service = Data_Service()
     analytics = LearningAnalytics(data_service)
 
@@ -417,4 +422,4 @@ def get_post_hint(hint_id: str):
 
 @app.get('/health')
 def health():
-    return {'status': 'ok', 'runtimeReady': bool(runtime)}
+    return {'status': 'ok', 'runtimeReady': bool(runtime), **analytics_mode_info()}

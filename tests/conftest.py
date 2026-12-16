@@ -9,6 +9,7 @@ import numpy as np
 #tests opt back in explicitly when they exercise the semantic paths
 os.environ.setdefault('USE_SCIBERT_NER', '0')
 os.environ['STORAGE_MODE'] = 'memory'
+os.environ['CATALOG_ENABLED'] = 'false'
 #the suite runs in the default (full) analytics mode whatever a developer's
 #shell or .env sets; mode tests set it explicitly
 os.environ['ANALYTICS_MODE'] = 'full'

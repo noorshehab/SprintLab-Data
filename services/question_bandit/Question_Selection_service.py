@@ -97,6 +97,12 @@ class Question_Selection_Service:
         that every answer is stored as correct, which reads as mastery gains
         (the bandit then favours the question) and hides real errors from
         the behavioral diagnosis."""
+        source = getattr(question, 'atlas_source', None)
+        if source is not None:
+            # Atlas catalog questions are graded from their typed answer
+            # source (services/catalog/source.grade_source), not from options
+            from services.catalog.source import gradable
+            return gradable(source)
         options = getattr(question, 'options', None) or []
         if not options:
             return False

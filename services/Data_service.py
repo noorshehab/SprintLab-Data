@@ -39,6 +39,9 @@ class Data_Service(metaclass=SigletonMeta):
             else:
                 self.repository = InMemoryRepository()
         
+        from services.catalog.config import configured_store
+        self.repository = configured_store(self.repository)
+
         log.info("constructed Data_Service (singleton, repo=%s) | students=%d questions=%d skills=%d",
                  type(self.repository).__name__,
                  len(self.repository.list_students()),

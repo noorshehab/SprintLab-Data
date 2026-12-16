@@ -21,6 +21,10 @@ contextual bandit.
 
 ## Documentation
 
+Atlas question publication configuration, schema initialization, private API,
+typed grading and verification are documented in
+[ATLAS-CATALOG-README.md](ATLAS-CATALOG-README.md).
+
 Full handover documentation lives in [`docs/`](docs/HANDOVER.md):
 
 | Doc | Contents |

@@ -33,6 +33,11 @@ import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 
+try:  # imported as scripts.runthrough (tests) or run as a script
+    from scripts.simulate.atlas import atlas_response
+except ImportError:
+    from simulate.atlas import atlas_response
+
 PROFILES = ('average', 'weak', 'stress', 'impulsive', 'attention', 'working_memory')
 
 #diagnosis each profile is built to trigger (None: nothing specific)
@@ -191,7 +196,9 @@ def play_match(api: Api, run: StudentRun, rng: random.Random):
         body = {'studentId': run.student_id, 'questionId': q['id'],
                 'responseTimeSeconds': round(answer.seconds, 2),
                 'stressTrigger': answer.stress, 'timeout': False, 'hintsUsed': 0}
-        if option_id is None:
+        if q.get('atlasDefinition'):
+            body.update(atlas_response(q['atlasDefinition'], not answer.wrong))
+        elif option_id is None:
             run.untagged += 1
             body['response'] = 0 if answer.wrong else 1
         else:
@@ -382,8 +389,9 @@ def run_fixture_profiles(api: Api, profiles: list, tags: dict, matches: int,
 def question_bank_problem(api, minimum: int = 10) -> str | None:
     """Why the server's question bank can't support a run-through, or None."""
     questions = api.get('/questions', body={'allQs': 'True'}).get('Questions') or []
-    playable = [q for q in questions if len(q.get('options') or []) >= 2
-                and any(o.get('is_correct') for o in q['options'])]
+    playable = [q for q in questions if q.get('atlasDefinition') or (
+                len(q.get('options') or []) >= 2
+                and any(o.get('is_correct') for o in q['options']))]
     if len(playable) >= minimum:
         return None
     return (f'{len(questions)} questions, {len(playable)} with answer options and a '

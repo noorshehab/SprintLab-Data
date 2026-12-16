@@ -1,0 +1,63 @@
+{
+  "eventId": "c56670d7-75f9-40c3-aa30-d767421eb901",
+  "eventType": "student.question-history.recorded.v1",
+  "schemaVersion": 1,
+  "source": "sprintlabs.backend",
+  "environment": "contract-test",
+  "occurredAtUtc": "2026-12-12T14:43:36.4058309Z",
+  "matchId": "11",
+  "playerProfileId": "101",
+  "match": {
+    "matchCode": "contract-7c428e69-7798-4c2e-b7ef-a9905f75792c",
+    "mirrorRoomId": null,
+    "matchType": "Ranked",
+    "communityId": null,
+    "startedAtUtc": "2026-12-12T14:42:36.391406Z",
+    "endedAtUtc": "2026-12-12T14:43:36.3945139Z",
+    "totalPlayers": 2
+  },
+  "result": {
+    "position": 1,
+    "isWinner": true,
+    "correctAnswers": 1,
+    "wrongAnswers": 0,
+    "maxStreak": 1,
+    "answerTimeTotalMs": 1200,
+    "questionTimeTotalMs": 10000
+  },
+  "answers": [
+    {
+      "sequence": 1,
+      "questionId": "e9d47f41-07d7-4873-a82e-84a869352179",
+      "legacyQuestionId": null,
+      "questionType": "MatchingPairs",
+      "isCorrect": true,
+      "answerTimeMs": 1200,
+      "questionTimeMs": 10000,
+      "elapsedSeconds": 1.2,
+      "allowedSeconds": 10,
+      "streakBeforeAnswer": 0,
+      "streakAfterAnswer": 1,
+      "timedOut": null,
+      "stressTrigger": null,
+      "hintsUsed": null,
+      "response": {
+        "selectedChoiceId": null,
+        "selectedAnswer": null,
+        "answerText": null,
+        "ordering": [],
+        "matching": [
+          {
+            "leftPairId": "phosphorus",
+            "selectedRightPairId": "phosphorus"
+          },
+          {
+            "leftPairId": "calcium",
+            "selectedRightPairId": "calcium"
+          }
+        ],
+        "dragDrop": []
+      }
+    }
+  ]
+}

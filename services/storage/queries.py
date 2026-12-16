@@ -686,7 +686,7 @@ class QueryBuilder:
             FROM Response r
             LEFT JOIN `Match` m ON m.MatchID = r.MatchID
             WHERE r.StudentID = :student_id
-            ORDER BY m.CreatedTimeStamp, r.MatchID, r.QuestionID;
+            ORDER BY m.CreatedTimeStamp, r.Seq;
         """)
         return sql, {"student_id": student_id}
 

@@ -269,3 +269,41 @@ def test_content_gaps_clear_and_gap_topic_limits_its_skill(test_db):
     gap = {'Topic': 'KC-1', 'Attribute': 'bloom_taxonomy_level', 'Operator': 'in',
            'Threshold': ['Remember', 'Understand']}
     assert set(repo.query([gap])) == {'KC-1-Remember'}
+
+
+def test_answers_come_back_in_the_order_they_were_given(test_db):
+    """Staging run-through, attention student: answers were read back sorted
+    by QuestionID inside each match, so the errors a student made on the last
+    questions of a match landed anywhere and the per-match attention measure
+    never saw fading (locally, in memory, the order was kept and it passed)."""
+    _deploy(test_db)
+    from services.storage.mysql_repo import SqlAlchemyRepository
+    repo = SqlAlchemyRepository()
+    repo.add_student('S1')
+    order = ['q9', 'q2', 'q7', 'q1', 'q5']
+    for qid in order:
+        repo.add_question(q_id=qid, skill_cluster_id='KC-1', question_text=f'{qid}?',
+                          explanation='x', question_type='mcq')
+    for match in ('m1', 'm2'):
+        repo.create_match(match, 'match', 1)
+        # errors only on the last two answers of each match
+        repo.update_responses('S1', [
+            (match, '', qid, None, i >= 3, False, 5.0, 0, 0, None)
+            for i, qid in enumerate(order)])
+    responses = repo.get_responses('S1')
+    assert [r[2] for r in responses] == order * 2
+    assert [bool(r[4]) for r in responses] == [False, False, False, True, True] * 2
+
+
+def test_deploy_adds_answer_order_to_an_existing_response_table(test_db):
+    _deploy(test_db)
+    conn = test_db.connect()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("ALTER TABLE `Response` DROP INDEX `uq_response_seq`, DROP COLUMN `Seq`")
+    finally:
+        conn.close()
+    assert 'Seq' not in _columns(test_db, 'Response')
+    _deploy(test_db)
+    assert 'Seq' in _columns(test_db, 'Response')
+    _deploy(test_db)   # idempotent

@@ -1,6 +1,6 @@
 from __future__ import annotations
 from typing import Any, List, Optional
-from sqlalchemy import String, Float, Integer, Boolean, ForeignKey, Table, Column
+from sqlalchemy import String, Float, Integer, BigInteger, Boolean, ForeignKey, Table, Column
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, reconstructor
 from services.Interfaces import CrystalText 
 
@@ -568,6 +568,8 @@ class Response(Base):
     hints_used: Mapped[int] = mapped_column("HintsUsed", Integer, default=0)
     time_out: Mapped[bool] = mapped_column("TimeOut", Boolean, default=False)
     response_time: Mapped[float] = mapped_column("ResponseTime", Float, default=0.0)
+    # order answers were stored in (AUTO_INCREMENT); get_responses sorts by it
+    seq: Mapped[int] = mapped_column("Seq", BigInteger, autoincrement=True, unique=True)
 
     def __init__(
         self,

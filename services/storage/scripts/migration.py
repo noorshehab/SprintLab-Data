@@ -270,7 +270,9 @@ def run_migration(host: str | None = None, user: str | None = None,
                 `HintsUsed` INT DEFAULT 0,
                 `TimeOut` BOOLEAN DEFAULT FALSE,
                 `ResponseTime` FLOAT DEFAULT 0.0,
+                `Seq` BIGINT NOT NULL AUTO_INCREMENT,
                 PRIMARY KEY (`MatchID`, `StudentID`, `QuestionID`),
+                UNIQUE KEY `uq_response_seq` (`Seq`),
                 FOREIGN KEY (`MatchID`) REFERENCES `Match`(`MatchID`) ON DELETE CASCADE,
                 FOREIGN KEY (`StudentID`) REFERENCES `Student`(`StudentID`) ON DELETE CASCADE,
                 FOREIGN KEY (`QuestionID`) REFERENCES `QuestionContent`(`QuestionID`) ON DELETE CASCADE,
@@ -466,6 +468,25 @@ def run_migration(host: str | None = None, user: str | None = None,
                 if table_name == "DiagnosticThresholds":
                     # before pre_hints, whose FK needs the DiagnosisID index
                     _upgrade_diagnostic_thresholds(cursor, db_name)
+
+            # Response.Seq records the order answers were stored in. Without
+            # it MySQL returned a match's answers sorted by QuestionID, which
+            # scrambled where in the match each error fell (the per-match
+            # attention measure). Existing rows are numbered in key order;
+            # every new answer gets the next number.
+            cursor.execute(
+                """
+                SELECT COUNT(*) AS n FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = %s AND TABLE_NAME = 'Response'
+                  AND COLUMN_NAME = 'Seq';
+                """,
+                (db_name,),
+            )
+            if cursor.fetchone()["n"] == 0:
+                print("Adding Response.Seq (answer order)...")
+                cursor.execute(
+                    "ALTER TABLE `Response` ADD COLUMN `Seq` BIGINT NOT NULL AUTO_INCREMENT, "
+                    "ADD UNIQUE KEY `uq_response_seq` (`Seq`);")
 
             # Bring pre-existing QuestionDiagnostics tables in line with the
             # current schema (CREATE TABLE IF NOT EXISTS is a no-op for them).

@@ -1,0 +1,63 @@
+{
+  "eventId": "0c0faaae-0799-4eb5-be86-e1749833ce5e",
+  "eventType": "student.question-history.recorded.v1",
+  "schemaVersion": 1,
+  "source": "sprintlabs.backend",
+  "environment": "contract-test",
+  "occurredAtUtc": "2026-12-12T14:43:37.1221606Z",
+  "matchId": "11",
+  "playerProfileId": "101",
+  "match": {
+    "matchCode": "contract-96fadf42-1ac2-4769-9c16-8fb6432e5757",
+    "mirrorRoomId": null,
+    "matchType": "Ranked",
+    "communityId": null,
+    "startedAtUtc": "2026-12-12T14:42:37.108981Z",
+    "endedAtUtc": "2026-12-12T14:43:37.1119241Z",
+    "totalPlayers": 2
+  },
+  "result": {
+    "position": 1,
+    "isWinner": true,
+    "correctAnswers": 1,
+    "wrongAnswers": 0,
+    "maxStreak": 1,
+    "answerTimeTotalMs": 1200,
+    "questionTimeTotalMs": 10000
+  },
+  "answers": [
+    {
+      "sequence": 1,
+      "questionId": "079f8259-9e73-4d06-854e-d491be9a58da",
+      "legacyQuestionId": null,
+      "questionType": "DragAndDrop",
+      "isCorrect": true,
+      "answerTimeMs": 1200,
+      "questionTimeMs": 10000,
+      "elapsedSeconds": 1.2,
+      "allowedSeconds": 10,
+      "streakBeforeAnswer": 0,
+      "streakAfterAnswer": 1,
+      "timedOut": null,
+      "stressTrigger": null,
+      "hintsUsed": null,
+      "response": {
+        "selectedChoiceId": null,
+        "selectedAnswer": null,
+        "answerText": null,
+        "ordering": [],
+        "matching": [],
+        "dragDrop": [
+          {
+            "blankNumber": 0,
+            "selectedOptionId": "nine-b"
+          },
+          {
+            "blankNumber": 1,
+            "selectedOptionId": "nine-a"
+          }
+        ]
+      }
+    }
+  ]
+}

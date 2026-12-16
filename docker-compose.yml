@@ -13,3 +13,19 @@ services:
     restart: unless-stopped
     volumes:
       - ./logs:/app/logs
+
+  history-consumer:
+    profiles: ["broker"]
+    deploy:
+      replicas: ${MATCH_HISTORY_CONSUMER_REPLICAS:-1}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: sprintlab-api:latest
+    command: ["python", "-m", "server.match_history_consumer"]
+    env_file:
+      - .env
+    environment:
+      MATCH_HISTORY_CONSUMER_ENABLED: "true"
+      MATCH_HISTORY_REQUIRE_SHARED_DATABASE: "true"
+    restart: unless-stopped

@@ -23,6 +23,11 @@ env:
   OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
   # which analytics run: full | bkt_language | bkt (services/analytics_mode.py)
   ANALYTICS_MODE: ${{ vars.ANALYTICS_MODE || 'full' }}
+  # Atlas question catalog (services/catalog); off unless CATALOG_ENABLED=true
+  CATALOG_ENABLED: ${{ vars.CATALOG_ENABLED || 'false' }}
+  CATALOG_ENVIRONMENT: ${{ vars.CATALOG_ENVIRONMENT || 'staging' }}
+  CATALOG_API_KEY: ${{ secrets.CATALOG_API_KEY }}
+  CATALOG_DATABASE_URL: ${{ secrets.CATALOG_DATABASE_URL }}
 
 jobs:
   tests:
@@ -43,7 +48,7 @@ jobs:
           username: ${{ vars.VM_USER || 'ubuntu' }}
           key: ${{ secrets.SSH_KEY_VM }}
           command_timeout: 30m
-          envs: DB_HOST,DB_PORT,DB_USER,DB_PASSWORD,DB_NAME,REPO_URL,LETSENCRYPT_EMAIL,OPENROUTER_API_KEY,ANALYTICS_MODE
+          envs: DB_HOST,DB_PORT,DB_USER,DB_PASSWORD,DB_NAME,REPO_URL,LETSENCRYPT_EMAIL,OPENROUTER_API_KEY,ANALYTICS_MODE,CATALOG_ENABLED,CATALOG_ENVIRONMENT,CATALOG_API_KEY,CATALOG_DATABASE_URL
           script: |
             set -eu
 
@@ -65,6 +70,14 @@ jobs:
             git checkout "$BRANCH"
             git reset --hard "origin/$BRANCH"
 
+            CATALOG_ENABLED="$(printf '%s' "${CATALOG_ENABLED:-false}" | tr 'A-Z' 'a-z')"
+            if [ "$CATALOG_ENABLED" = "true" ]; then
+              if [ -z "${CATALOG_API_KEY:-}" ] || [ -z "${CATALOG_DATABASE_URL:-}" ]; then
+                echo "CATALOG_ENABLED=true needs the CATALOG_API_KEY and CATALOG_DATABASE_URL secrets." >&2
+                exit 1
+              fi
+            fi
+
             umask 077
             {
               printf 'DB_HOST=%s\n' "$DB_HOST"
@@ -75,6 +88,12 @@ jobs:
               printf 'STORAGE_MODE=mysql\n'
               printf 'SPRINTLAB_LOG_CONSOLE=1\n'
               printf 'ANALYTICS_MODE=%s\n' "${ANALYTICS_MODE:-full}"
+              printf 'CATALOG_ENABLED=%s\n' "$CATALOG_ENABLED"
+              if [ "$CATALOG_ENABLED" = "true" ]; then
+                printf 'CATALOG_ENVIRONMENT=%s\n' "${CATALOG_ENVIRONMENT:-staging}"
+                printf 'CATALOG_API_KEY=%s\n' "$CATALOG_API_KEY"
+                printf 'CATALOG_DATABASE_URL=%s\n' "$CATALOG_DATABASE_URL"
+              fi
               if [ -n "${OPENROUTER_API_KEY:-}" ]; then
                 printf 'OPENROUTER_API_KEY=%s\n' "$OPENROUTER_API_KEY"
                 printf 'POST_FEEDBACK_ENABLED=1\n'
@@ -102,6 +121,14 @@ jobs:
               python -m services.storage.scripts.seed_diagnostic_thresholds
             docker run --rm --env-file .env "$IMAGE" \
               python -m services.storage.scripts.seed_pre_hints
+
+            if [ "$CATALOG_ENABLED" = "true" ]; then
+              # both idempotent: creates missing catalog_* tables, then
+              # (re)computes text analytics for every imported question
+              echo "Preparing the Atlas catalog..."
+              docker run --rm --env-file .env "$IMAGE" python -m server.catalog_admin init-db
+              docker run --rm --env-file .env "$IMAGE" python -m server.catalog_admin enrich
+            fi
 
             echo "Starting API container..."
             mkdir -p logs

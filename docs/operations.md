@@ -60,6 +60,54 @@ the bandit and match ordering use the median known difficulty of the same set
 of questions (0.5 if none is known), and BKT uses the pipeline's defaults
 p_t 0.017, p_s 0.1, p_g 0.3. The stored question is not changed.
 
+## Atlas question catalog
+
+Atlas publishes questions to private `/internal/catalog` routes (PR #30,
+`ATLAS-CATALOG-README.md`). They are stored in their own database
+(`catalog_*` tables) and served alongside our questions when
+`CATALOG_ENABLED=true`.
+
+**Staging settings (Settings -> Secrets and variables -> Actions)**
+
+| Name | Kind | Notes |
+|---|---|---|
+| `CATALOG_ENABLED` | variable | `true` turns the catalog on; unset or anything else keeps it off |
+| `CATALOG_ENVIRONMENT` | variable | Must equal the `environment` in Atlas manifests; default `staging` |
+| `CATALOG_API_KEY` | secret | 32+ characters; Atlas sends it as `X-Catalog-Key` |
+| `CATALOG_DATABASE_URL` | secret | e.g. `mysql+pymysql://user:password@host:3306/Noxed_Catalog_Staging` |
+| `ANALYTICS_MODE` | variable | `bkt_language` for Atlas content (see Analytics mode) |
+
+With the catalog on, every deploy writes these into the server's `.env`
+(the deploy fails if the key or URL secret is missing) and runs, both
+idempotent: `python -m server.catalog_admin init-db` (creates missing
+`catalog_*` tables) and `python -m server.catalog_admin enrich` (text
+analytics for every imported question, the backfill for releases imported
+before this existed).
+
+**How catalog questions are used**
+
+- Served in matches like ours, all six types. Selection treats a catalog
+  question as gradable when its typed answers are present
+  (`services/catalog/source.gradable`); answers are graded from the Atlas
+  source (`grade_source`), with these response shapes: MCQ `optionId` =
+  choiceId; TrueOrFalse `response` true/false; FillBlank `response` text;
+  Ordering `response` = itemIds in order; MatchingPairs `response` =
+  {leftPairId: rightPairId}; DragAndDrop `response` = optionId per blank.
+- Atlas sends no author fields, so difficulty, BKT parameters, cognitive
+  load, time pressure and Bloom level stay unknown (None). Selection and BKT
+  use neutral defaults (`services/question_defaults.py`); a treatment
+  condition on an unknown value neither matches nor excludes the question.
+- Text analytics (`language_challenging`, `language_challenge_type`,
+  `language_level`) are derived with our own pipeline after each finalize and
+  stored in `catalog_question_analytics` by Atlas question id, then overlaid
+  on read; the Atlas source is never changed. `language_level` quartiles are
+  computed over the catalog alone, so they do not shift ours. This is what
+  makes `ANALYTICS_MODE=bkt_language` work on Atlas content.
+- Answers are stored in our `Response` table, which references our question
+  table, so the first answer to a catalog question also writes a hidden row
+  for it (id, skill, type, text; no options or analytics). Reads still return
+  the catalog question.
+
 ## Running
 
 ```bash

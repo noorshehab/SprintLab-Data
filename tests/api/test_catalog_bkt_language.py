@@ -91,23 +91,8 @@ def build_release():
 
 def response_for(source, right):
     """The typed response the client sends; `right` picks a correct one."""
-    kind = source['questionType']
-    if kind == 'MCQ':
-        choice = next(c for c in source['choices'] if c['isCorrect'] is right)
-        return {'optionId': choice['choiceId']}
-    if kind == 'TrueOrFalse':
-        return {'response': source['correctAnswer'] if right else not source['correctAnswer']}
-    if kind == 'FillBlank':
-        return {'response': source['acceptedAnswers'][0] if right else 'something else'}
-    if kind == 'Ordering':
-        order = [i['itemId'] for i in sorted(source['items'], key=lambda i: i['correctPosition'])]
-        return {'response': order if right else order[::-1]}
-    if kind == 'MatchingPairs':
-        ids = [p['pairId'] for p in source['pairs']]
-        return {'response': {i: (i if right else ids[1 - k]) for k, i in enumerate(ids)}}
-    by_text = {o['optionText']: o['optionId'] for o in source['options']}
-    order = [by_text[b['correctText']] for b in sorted(source['blankAnswers'], key=lambda b: b['blankNumber'])]
-    return {'response': order if right else order[::-1]}
+    from scripts.runthrough import atlas_response
+    return atlas_response(source, right)
 
 
 @pytest.fixture

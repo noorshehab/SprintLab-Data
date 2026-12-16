@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from .atlas import atlas_response
 from .student import SimStudent
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -51,7 +52,10 @@ def play_match(client, student_id: str, sim: SimStudent) -> list[dict]:
                 'responseTimeSeconds': a['seconds'],
                 'stressTrigger': a['stress_trigger'], 'timeout': False,
                 'hintsUsed': 0}
-        if a['option_id'] is None:
+        if q.get('atlasDefinition'):
+            # Atlas catalog question: typed answer graded from its source
+            body.update(atlas_response(q['atlasDefinition'], not a['wrong']))
+        elif a['option_id'] is None:
             body['response'] = 0 if a['wrong'] else 1
         else:
             body['optionId'] = a['option_id']

@@ -228,7 +228,10 @@ def test_normal_data_service_and_analytics_use_imported_source(catalog, release,
     assert analytics._calculate_error(q, 0) is True
     selected = service.query({'Attribute': 'question_type', 'Operator': '==', 'Threshold': 'true_false'})
     assert list(selected) == [q.id]
-    assert service.query({'Attribute': 'difficulty_level', 'Operator': '==', 'Threshold': 0}) == {}
+    # Atlas sends no difficulty: an unknown value neither matches nor
+    # excludes, so a treatment on it keeps the catalog questions available
+    unknown = service.query({'Attribute': 'difficulty_level', 'Operator': '==', 'Threshold': 0})
+    assert set(unknown) == {q.id for q in service.list_questions()}
 
 
 @pytest.mark.parametrize('bad', [None, 4, [], {}, True])

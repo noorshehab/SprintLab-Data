@@ -496,10 +496,10 @@ class SqlAlchemyRepository(DataRepository):
                     question_id=resp[2],
                     option_id=option_id,
                     error=bool(resp[4]),
-                    time_out=bool(resp[5]),
+                    time_out=None if resp[5] is None else bool(resp[5]),
                     response_time=float(resp[6]) if resp[6] is not None else 0.0,
-                    stress_triggers=int(resp[7]) if resp[7] is not None else 0,
-                    hints_used=int(resp[8]) if resp[8] is not None else 0,
+                    stress_triggers=int(resp[7]) if resp[7] is not None else None,
+                    hints_used=int(resp[8]) if resp[8] is not None else None,
                 )
                 session.execute(sql, params)
 

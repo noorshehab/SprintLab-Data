@@ -163,9 +163,12 @@ class LearningAnalytics:
                  result)
         return result
 
-    def complete_match(self, match: dict) -> dict[str, Any]:
+    def complete_match(self, match: dict, *, response_match_ids=None) -> dict[str, Any]:
         player_ids = match.get('playerIds') or [match['studentId']]
         if len(player_ids) == 1:
+            if response_match_ids is not None:
+                return self._complete_player(player_ids[0], match['matchId'], match['answers'],
+                                             response_match_ids=response_match_ids)
             return self._complete_player(
                 player_ids[0], match['matchId'], match['answers'])
 
@@ -181,8 +184,9 @@ class LearningAnalytics:
         return self._aggregate_completion(results)
 
     def _complete_player(self, student_id: str, match_id: str,
-                         answers: list[dict]) -> dict[str, Any]:
-        responses = [self._dict_answer_tuple(a, match_id) for a in answers]
+                         answers: list[dict], *, response_match_ids=None) -> dict[str, Any]:
+        ids = response_match_ids if response_match_ids is not None else [match_id] * len(answers)
+        responses = [self._dict_answer_tuple(a, mid) for a, mid in zip(answers, ids, strict=True)]
 
         priors_before = dict(self.data_service.get_priors(student_id))
         processed = self.process_responses(student_id, responses)
@@ -319,7 +323,7 @@ class LearningAnalytics:
                 answer['questionId'],
                 response,
                 None,
-                bool(answer.get('timeOut', False)),
+                answer.get('timeOut', False),
                 answer.get('responseTimeSeconds', 0.0),
                 answer.get('stressTrigger', 0),
                 answer.get('hintsUsed', 0),
